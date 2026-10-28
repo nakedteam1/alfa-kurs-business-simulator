@@ -6,6 +6,7 @@ Transparent toy economics, not a financial forecast. No hidden AI dependency.
 from __future__ import annotations
 
 import html
+import hashlib
 import json
 import logging
 import os
@@ -17,6 +18,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
+from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
 
 load_dotenv()
@@ -698,7 +700,13 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     data = q.data or ""
-    await q.answer()
+    try:
+        await q.answer()
+    except BadRequest as exc:
+        if "query is too old" in str(exc).lower() or "query id is invalid" in str(exc).lower():
+            LOG.warning("Ignoring expired button press; ask user to send /start")
+            return
+        raise
     games = context.application.bot_data["games"]
     uid = q.from_user.id
     g = games.get(uid)
@@ -785,7 +793,6 @@ def start_health_server():
 def main():
     if not TOKEN:
         raise SystemExit("\u0412 .env \u043d\u0435\u0442 TELEGRAM_BOT_TOKEN. \u0421\u043e\u0445\u0440\u0430\u043d\u0438 \u043f\u0440\u0435\u0436\u043d\u0438\u0439 \u0444\u0430\u0439\u043b .env \u0441 \u0442\u043e\u043a\u0435\u043d\u043e\u043c.")
-    threading.Thread(target=start_health_server, daemon=True).start()
     app = Application.builder().token(TOKEN).build()
     app.bot_data["games"] = load_games()
     app.add_handler(CommandHandler("start", start))
@@ -795,7 +802,19 @@ def main():
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CallbackQueryHandler(callbacks))
     LOG.info("Starting Alfa Kurs Simulator v%d", VERSION)
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    webhook_path = "telegram"
+    public_base = os.getenv("WEBHOOK_BASE_URL", "https://alfa-kurs-business-simulator.onrender.com").rstrip("/")
+    secret = hashlib.sha256(("alfa-webhook:" + TOKEN).encode("utf-8")).hexdigest()
+    app.run_webhook(
+        listen="0.0.0.0",
+        port=int(os.getenv("PORT", "10000")),
+        url_path=webhook_path,
+        webhook_url=f"{public_base}/{webhook_path}",
+        secret_token=secret,
+        allowed_updates=Update.ALL_TYPES,
+        max_connections=1,
+        drop_pending_updates=False,
+    )
 
 
 if __name__ == "__main__":
