@@ -238,37 +238,107 @@ COURSE_V8 = {
 def event_v8(g):
     return SURPRISES[g["seed"] % len(SURPRISES)]
 
-def profile_v8(g):
-    flags = g.get("risk_flags", [])
-    history = g["history"]
-    if "impulsive" in flags:
-        return "Азартный ускоритель", "Ты не боишься быстрых решений.", "Сначала считай цену риска и проверяй реалистичность обещаний.", ["plan", "turnaround"]
-    if "avoid" in flags:
-        return "Осторожный наблюдатель", "Ты стремишься защитить ресурсы.", "Не избегай неудобных разговоров: молчание тоже обходится дорого.", ["negotiation", "turnaround"]
-    if sum(h["topic"]=="marketing" for h in history)>=2:
-        return "Драйвер роста", "Ты умеешь искать новые продажи.", "Проверяй маржу и мощность команды до масштабирования.", ["growth","plan"]
-    if sum(h["topic"] in ("service","team") for h in history)>=2:
-        return "Системный управленец", "Ты заботишься о качестве и людях.", "Пора добавлять эксперименты с ростом и автоматизацией.", ["agents","growth"]
-    return "Взвешенный предприниматель", "Ты ищешь баланс между ростом и устойчивостью.", "Построй план на случай непредвиденных событий.", ["plan","ai"]
 
+def profile_v8(g):
+    """Multi-turn weighted profile: six management decisions dominate crisis response."""
+    h = g["history"]
+    scores = {"finance":0,"growth":0,"customers":0,"team":0,"strategy":0,"risk":0,"resilience":0}
+    for item in h:
+        dimension = item.get("dimension", "strategy")
+        turn_weight = 1 if item["stage"] == 7 else 2
+        scores[dimension] = scores.get(dimension, 0) + (turn_weight if not item.get("risky") else -2*turn_weight)
+    risk_count = sum(x.get("risky",False) for x in h[:6])
+    if risk_count >= 2:
+        return ("Азартный ускоритель", "Ты умеешь действовать быстро и не боишься запусков.",
+                f"Ты выбрал {risk_count} рискованных коротких пути. Оценивай сценарий потерь до каждой крупной ставки.",
+                ["plan","turnaround"])
+    strongest = max(("finance","growth","customers","team","strategy"), key=lambda k:scores[k])
+    mapping = {
+      "finance": ("Хранитель экономики", "Ты следишь за ценой решений и денежным запасом.",
+                  "Добавь тесты спроса и не путай прибыль с деньгами на счёте.",["plan","tax"]),
+      "growth": ("Драйвер роста", "Ты пробуешь новые способы находить покупателей.",
+                 "Сопоставляй рекламные расходы с маржой и пропускной способностью.",["growth","ai"]),
+      "customers": ("Клиентоцентричный лидер", "Ты инвестируешь в качество и доверие.",
+                    "Проверь, окупаются ли сервисные инициативы повторными заказами.",["negotiation","growth"]),
+      "team": ("Системный управленец", "Ты думаешь о процессах и возможностях команды.",
+               "Ставь измеримые цели автоматизации, чтобы система помогала росту.",["agents","master"]),
+      "strategy": ("Архитектор бизнеса", "Ты выбираешь стратегию и оцениваешь разные пути.",
+                   "Переводи гипотезы в короткие тесты и финансовые планы.",["plan","ai"]),
+    }
+    title,strong,develop,courses = mapping[strongest]
+    crisis = h[-1] if len(h) == 7 else None
+    if crisis and crisis.get("risky"):
+        develop += " В кризисе ты выбрал рискованный ход — продумай альтернативы заранее."
+    return title,strong,develop,courses
+
+COURSE_TOPICS_V8 = {
+  "growth": ("growth","aifund","ai"),
+  "customers": ("negotiation","growth"),
+  "finance": ("plan","tax","turnaround"),
+  "team": ("agents","master","ai"),
+  "strategy": ("plan","ai","aifund2"),
+  "risk": ("turnaround","plan"),
+  "resilience": ("negotiation","plan"),
+  "marketing": ("growth","ai"),
+  "service": ("negotiation","growth"),
+  "money": ("plan","turnaround"),
+  "start": ("plan","aifund"),
+}
+INDUSTRY_COURSES_V8 = {
+ "shop": ["marketplace","tax"],
+ "tech": ["backend","agents"],
+ "saas": ["agents","backend"],
+ "it": ["backend","ai"],
+ "import": ["ved","imports"],
+ "logistics": ["ved","imports"],
+}
 def picks_v8(g):
-    keys = list(profile_v8(g)[3])
-    if g.get("debt",0) or g["cash"] < g["capital"]*.25:
-        keys.insert(0,"turnaround")
-    if g["business"]=="shop":
-        keys.insert(0,"marketplace")
-    for h in g["history"]:
-        match={"marketing":"growth","finance":"plan","money":"plan","team":"agents","service":"negotiation","start":"plan"}.get(h["topic"])
-        if match: keys.append(match)
-    return list(dict.fromkeys(keys))[:3]
+    """Rank learning resources by actual weaknesses, chosen approach and industry."""
+    points = {}
+    why = {}
+    def add(key, weight, reason):
+        if key not in COURSE_V8:
+            return
+        points[key] = points.get(key,0)+weight
+        why.setdefault(key,reason)
+    for item in g["history"]:
+        dim = item.get("dimension",item.get("topic","strategy"))
+        if item.get("risky"):
+            for key in COURSE_TOPICS_V8.get(dim,("plan","turnaround")):
+                add(key,5,"Поможет разобрать рискованное решение и снизить цену следующей ошибки")
+        else:
+            keys=COURSE_TOPICS_V8.get(dim,("plan",))
+            add(keys[0],2,"Развивает направление, которое ты выбрал в игре")
+    if g["cash"] < g["capital"]*.35 or g.get("debt",0):
+        add("turnaround",9,"Ты потерял финансовый запас или привлёк заёмные средства")
+        add("plan",6,"Нужен финансовый сценарий и расчёт точек риска")
+    for key in INDUSTRY_COURSES_V8.get(g["business"],[]):
+        add(key,4,"Связано со спецификой выбранного бизнеса")
+    for key in profile_v8(g)[3]:
+        add(key,3,"Подходит твоему управленческому профилю")
+    ordered=sorted(points,key=lambda k:(-points[k],k))
+    g["_recommend_reasons"] = why
+    return ordered[:3]
 
 def visual_v8(g):
-    values=[m["profit"] for m in g.get("monthly",[])]
-    if not values: return "🌱 Продажи ещё не начались"
+    """Readable compact snapshot when graphics are not available."""
+    m=g.get("monthly",[])
+    cash=g["cash"]; start=max(1,g["capital"])
+    bar=lambda v: "🟩"*max(0,min(10,int(v*10)))+"⬜"*max(0,10-max(0,min(10,int(v*10))))
+    reserve=bar(max(0,cash)/start)
+    trust=bar(g["trust"]/95)
+    if not m:
+        return f"💰 Запас денег  {reserve}\n🤝 Доверие       {trust}"
+    values=[x["profit"] for x in m]
     lo,hi=min(values),max(values)
-    bars="".join("▁▂▃▄▅▆▇█"[min(7,int((v-lo)*7/(hi-lo)))] if hi>lo else "▄" for v in values)
-    return "📈 Прибыль по месяцам: "+bars+"\n"+("🟢 Последний месяц в плюсе" if values[-1]>=0 else "🔴 Последний месяц убыточный")
-
+    graph="".join("▁▂▃▄▅▆▇█"[min(7,int((v-lo)*7/(hi-lo)))] if hi>lo else "▄" for v in values)
+    last=m[-1]
+    return (f"📊 <b>Пульс бизнеса</b>\n"
+            f"💰 Денежный запас {reserve}\n"
+            f"🤝 Доверие              {trust}\n"
+            f"📈 Прибыль 1–{len(m)} мес.: {graph}\n"
+            f"{'🟢' if last['profit']>=0 else '🔴'} За месяц: {rub(last['profit'])} · "
+            f"Заказов: {last['orders']}/{last['demand']}")
 
 # Fourth options are intentionally attractive shortcuts with measurable downside.
 RISK_CHOICES = [
@@ -713,7 +783,7 @@ def ending(g):
     b = sector(g)
     months = g["monthly"]
     total_r = sum(x["revenue"] for x in months)
-    total_p = sum(x["profit"] for x in months)
+    total_p = sum(x["profit"] for x in months) - g.get("crisis_expense",0)
     total_orders = sum(x["orders"] for x in months)
     total_lost = sum(x["lost"] for x in months)
     archetype, narrative, topics = diagnose(g)
@@ -741,19 +811,19 @@ def final_text(g):
         "", visual_v8(g),
         f"💰 Деньги на счёте: <b>{rub(g['cash'])}</b>",
         f"📊 Выручка за пять месяцев: {rub(r['revenue'])}",
-        f"📉 Итоговая прибыль: {rub(r['profit'])}",
+        f"📉 Итоговая прибыль (с учётом кризиса): {rub(r['profit'])}",
         f"💳 Непогашенный долг: {rub(g['debt'])}",
         f"🧾 Упущенные заказы: {r['lost']}",
-        f"🎲 Влияние неожиданного события: {rub(g.get('crisis_impact',0))}",
+        f"🎲 Потери на неожиданном событии: {rub(g.get('crisis_expense',0))}",
         "", "🎬 <b>История решений и последствия</b>",
     ]
     for h in g["history"]:
-        lines.extend([f"<b>{h['stage']}. {esc(h['choice'])}</b>", "↳ "+esc(h["consequence"])])
+        lines.extend([f"<b>{h['stage']}. {esc(h['choice'])}</b>", "↳ "+esc(h["consequence"]), "💡 "+esc(h.get("learning",""))])
     lines.extend(["", "📚 <b>Твоя персональная подборка</b>",
                   "Материалы выбраны по твоим решениям, ошибкам и стилю управления."])
     for key in picks_v8(g):
         name, url = COURSE_V8[key]
-        lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(name)}</a>")
+        lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(name)}</a> — {esc(g.get('_recommend_reasons',{}).get(key,'Для развития навыков управления'))}")
     lines.extend([
         f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Подписка Курс+: 100+ курсов и подкастов</a>",
         "", "🎁 <b>Твой бонус</b>",
