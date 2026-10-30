@@ -14,6 +14,7 @@ import random
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
 from dotenv import load_dotenv
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -187,6 +188,20 @@ def pct(value):
 
 def esc(x):
     return html.escape(str(x), quote=True)
+
+
+def tracked_url(url, game=None):
+    """Attribute every Alfa-Kurs click to simulator and selected business."""
+    parts = urlsplit(url)
+    params = dict(parse_qsl(parts.query, keep_blank_values=True))
+    params.update({
+        "utm_source": "tg",
+        "utm_medium": "organic",
+        "utm_campaign": "simulator",
+        "utm_content": str(game.get("business", "not_selected")) if game else "not_selected",
+        "promocode": "Симулятор",
+    })
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
 
 
 def sector(game):
@@ -560,7 +575,7 @@ def final_text(g):
     topics = r["topics"][:]
     for key in topics[:2]:
         name, url = COURSES[key]
-        lines.append(f"\u2022 <a href=\"{url}\">{esc(name)}</a>")
+        lines.append(f"\u2022 <a href=\"{esc(tracked_url(url, g))}\">{esc(name)}</a>")
     lines += [
         "", "\U0001f381 <b>\u0411\u043e\u043d\u0443\u0441 \u0437\u0430 \u043f\u0440\u043e\u0445\u043e\u0436\u0434\u0435\u043d\u0438\u0435</b>",
         f"\u041f\u0440\u043e\u043c\u043e\u043a\u043e\u0434 <code>{PROMO}</code> \u2014 \u0441\u043a\u0438\u0434\u043a\u0430 20% \u043d\u0430 \u043f\u043b\u0430\u0442\u043d\u044b\u0439 \u043a\u043e\u043d\u0442\u0435\u043d\u0442 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0430 \u043f\u043e\u0441\u043b\u0435 \u0430\u043a\u0442\u0438\u0432\u0430\u0446\u0438\u0438 \u0430\u043a\u0446\u0438\u0438 \u043d\u0430 \u0441\u0430\u0439\u0442\u0435.",
@@ -595,14 +610,14 @@ def choice_keyboard(g):
         else:
             topic = "team" if g["monthly"][-1]["lost"] else "marketing"
         title, url = COURSES[topic]
-        rows.append([InlineKeyboardButton("\U0001f4da \u041f\u043e \u0442\u0435\u043c\u0435: " + title, url=url)])
+        rows.append([InlineKeyboardButton("\U0001f4da \u041f\u043e \u0442\u0435\u043c\u0435: " + title, url=tracked_url(url, g))])
     return InlineKeyboardMarkup(rows)
 
 
-def final_keyboard():
+def final_keyboard(g):
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("\U0001f4da \u041a\u0430\u0442\u0430\u043b\u043e\u0433 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0430", url=CATALOG)],
-        [InlineKeyboardButton("\u2728 \u041c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u044b \u041a\u0443\u0440\u0441+", url=PLUS_CATALOG)],
+        [InlineKeyboardButton("\U0001f4da \u041a\u0430\u0442\u0430\u043b\u043e\u0433 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0430", url=tracked_url(CATALOG, g))],
+        [InlineKeyboardButton("\u2728 \u041c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u044b \u041a\u0443\u0440\u0441+", url=tracked_url(PLUS_CATALOG, g))],
         [InlineKeyboardButton("\U0001f381 \u041a\u0430\u043a \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u044c \u0431\u043e\u043d\u0443\u0441", callback_data="promo")],
         [InlineKeyboardButton("\U0001f504 \u041d\u043e\u0432\u044b\u0439 \u0431\u0438\u0437\u043d\u0435\u0441", callback_data="reset")],
     ])
@@ -741,7 +756,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "\u0442\u043e\u043b\u044c\u043a\u043e \u0435\u0441\u043b\u0438 \u0430\u043a\u0446\u0438\u044f \u0430\u043a\u0442\u0438\u0432\u0438\u0440\u043e\u0432\u0430\u043d\u0430 \u043d\u0430 \u0441\u0430\u0439\u0442\u0435.\n\n"
             "\u0414\u043e \u0437\u0430\u043f\u0443\u0441\u043a\u0430 \u0430\u043a\u0446\u0438\u0438 \u043d\u0435\u043e\u0431\u0445\u043e\u0434\u0438\u043c\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c \u043f\u0440\u0430\u0432\u0438\u043b\u0430 \u0441\u043a\u0438\u0434\u043a\u0438 \u0432 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0435 \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u043e\u0444\u043e\u0440\u043c\u043b\u0435\u043d\u0438\u0435 \u0437\u0430\u043a\u0430\u0437\u043e\u0432.",
             parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("\u041f\u0435\u0440\u0435\u0439\u0442\u0438 \u0432 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441", url=CATALOG)], [InlineKeyboardButton("\u041e \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u0435 \u041a\u0443\u0440\u0441+", url=PLUS)] ]))
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("\u041f\u0435\u0440\u0435\u0439\u0442\u0438 \u0432 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441", url=tracked_url(CATALOG, g))], [InlineKeyboardButton("\u041e \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u0435 \u041a\u0443\u0440\u0441+", url=tracked_url(PLUS, g))] ]))
     elif data.startswith("act:"):
         if not g or g["finished"]:
             return await q.message.reply_text("\u041f\u0430\u0440\u0442\u0438\u044f \u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043b\u0430\u0441\u044c. \u041d\u0430\u043f\u0438\u0448\u0438 /newgame")
@@ -769,7 +784,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             outcome = f"\u2705 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n{short_status(g)}"
         if g["finished"]:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
-            await q.message.reply_text(final_text(g), parse_mode=ParseMode.HTML, reply_markup=final_keyboard(), disable_web_page_preview=True)
+            await q.message.reply_text(final_text(g), parse_mode=ParseMode.HTML, reply_markup=final_keyboard(g), disable_web_page_preview=True)
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
             await send_scene(q.message, g)
