@@ -6,6 +6,7 @@ Transparent toy economics, not a financial forecast. No hidden AI dependency.
 from __future__ import annotations
 
 import html
+import io
 import hashlib
 import json
 import logging
@@ -17,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
 from dotenv import load_dotenv
+from PIL import Image, ImageDraw, ImageFont
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 from telegram.error import BadRequest
@@ -388,6 +390,74 @@ def decision_learning(g, history_item):
       "resilience":"Кризис показывает, как ты действуешь под давлением: сберегаешь доверие или покупаешь скорость любой ценой.",
     }
     return guidance.get(category, "Оцени последствия решения и выбери одну метрику для проверки гипотезы.")
+
+
+def graphic_v8(g):
+    """PNG scoreboard; generated locally without external API or stored personal data."""
+    W,H=960,560
+    im=Image.new("RGB",(W,H),"#12151b")
+    d=ImageDraw.Draw(im)
+    font_path="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    def font(sz):
+        try: return ImageFont.truetype(font_path,sz)
+        except OSError: return ImageFont.load_default()
+    regular,bold,large=font(24),font(30),font(45)
+    d.rounded_rectangle((26,26,W-26,H-26),radius=30,fill="#20242d")
+    d.text((58,48),"АЛЬФА-КУРС  /  БИЗНЕС-СИМУЛЯТОР",font=regular,fill="#c4c9d5")
+    d.text((58,96),f"Твой бизнес · {sector(g)['name']}",font=bold,fill="#ffffff")
+    d.line((58,162,900,162),fill="#464b58",width=2)
+    d.text((58,188),"ДЕНЬГИ НА СЧЁТЕ",font=regular,fill="#b8c0ce")
+    d.text((58,228),rub(g["cash"]),font=large,fill="#ffffff" if g["cash"]>=0 else "#ff767b")
+    d.text((520,188),"ДОВЕРИЕ КЛИЕНТОВ",font=regular,fill="#b8c0ce")
+    trust=max(0,min(1,g["trust"]/95))
+    d.rounded_rectangle((522,239,880,270),radius=14,fill="#454a55")
+    if trust>0:
+        d.rounded_rectangle((522,239,522+max(27,int(358*trust)),270),radius=14,fill="#ff3157")
+    d.text((520,286),f"{g['trust']} / 95",font=regular,fill="#ffffff")
+    m=g.get("monthly",[])
+    d.text((58,355),"РЕЗУЛЬТАТ ПО МЕСЯЦАМ",font=regular,fill="#c4c9d5")
+    if m:
+        vals=[x["profit"] for x in m]
+        scale=max(1,max(abs(x) for x in vals))
+        mid=465
+        d.line((70,mid,897,mid),fill="#707783",width=2)
+        for j,p in enumerate(vals):
+            x=95+j*155
+            h=max(3,int(abs(p)/scale*54))
+            rect=(x,mid-h,x+70,mid) if p>=0 else (x,mid,x+70,mid+h)
+            d.rounded_rectangle(rect,radius=7,fill="#60d6a3" if p>=0 else "#ff676c")
+            d.text((x+20,529),str(j+1),font=regular,fill="#dfe4ed")
+    else:
+        d.text((58,423),"Первые продажи ещё впереди",font=regular,fill="#e5e9f0")
+    bio=io.BytesIO()
+    im.save(bio,format="PNG",optimize=True)
+    bio.seek(0)
+    bio.name="business_dashboard.png"
+    return bio
+
+def final_messages_v8(g):
+    """Telegram's message limit is 4096 characters; return semantically safe chunks."""
+    content=final_text(g)
+    marker1="\n🎬 <b>История решений и последствия</b>"
+    marker2="\n📚 <b>Твоя персональная подборка</b>"
+    if marker1 not in content or marker2 not in content:
+        raise ValueError("Final sections are missing")
+    head,after=content.split(marker1,1)
+    _,tail=after.split(marker2,1)
+    sections=[head]
+    history=g["history"]
+    for i in range(0,len(history),2):
+        group=history[i:i+2]
+        body=["🎬 <b>Как ты принимал решения</b>"]
+        for h in group:
+            body.extend(("",f"<b>{h['stage']}. {esc(h['choice'])}</b>",
+                         "↳ "+esc(h["consequence"]),
+                         "💡 "+esc(h.get("learning",""))))
+        sections.append("\n".join(body))
+    sections.append("📚 <b>Твоя персональная подборка</b>"+tail)
+    if any(len(x)>4096 for x in sections):
+        raise ValueError("One of the final summary sections exceeds Telegram limit")
+    return sections
 
 def sector(game):
     return BUSINESSES[game["business"]]
@@ -1050,9 +1120,15 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             outcome = f"\u2705 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n{short_status(g)}"
         if g["finished"]:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
-            await q.message.reply_text(final_text(g), parse_mode=ParseMode.HTML, reply_markup=final_keyboard(g), disable_web_page_preview=True)
+            await q.message.reply_photo(photo=graphic_v8(g), caption="📊 Твой бизнес — итоговая карточка")
+            messages=final_messages_v8(g)
+            for part in messages[:-1]:
+                await q.message.reply_text(part, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+            await q.message.reply_text(messages[-1], parse_mode=ParseMode.HTML, reply_markup=final_keyboard(g), disable_web_page_preview=True)
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
+            if g["stage"] in (2,4,6):
+                await q.message.reply_photo(photo=graphic_v8(g), caption="📊 Как решения меняют бизнес")
             await send_scene(q.message, g)
 
 
@@ -1089,6 +1165,8 @@ def smokecheck_v8():
                 assert len(g["history"]) == ROUNDS
                 assert len(picks_v8(g)) > 0
                 assert "Твоя бизнес-история" in final_text(g)
+                assert all(len(x)<=4096 for x in final_messages_v8(g))
+                assert graphic_v8(g).getbuffer().nbytes>3000
                 runs += 1
     LOG.info("V8 smokecheck passed: %d complete playthroughs", runs)
 
