@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Business Simulator Alfa-Kurs, v7. Python 3.9+.
+"""Business Simulator Alfa-Kurs, v8. Python 3.9+.
 
 Transparent toy economics, not a financial forecast. No hidden AI dependency.
 """
@@ -28,9 +28,9 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 LOG = logging.getLogger("alfa-simulator")
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN")
-SAVE = Path(os.getenv("GAME_STATE_PATH", str(Path(__file__).with_name("simulator_v7_games.json"))))
-VERSION = 7
-ROUNDS = 6
+SAVE = Path(os.getenv("GAME_STATE_PATH", str(Path(__file__).with_name("simulator_v8_games.json"))))
+VERSION = 8
+ROUNDS = 7
 PROMO = "Симулятор"
 CATALOG = "https://kurs.alfabank.ru/courses/"
 PLUS = "https://kurs.alfabank.ru/subscriptions/subscription/"
@@ -204,6 +204,71 @@ def tracked_url(url, game=None):
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), parts.fragment))
 
 
+
+SURPRISES = [
+ ("Поставка сорвалась", "🚨 Поставщик подвёл прямо перед наплывом заказов. Клиенты ждут — твой ход?",
+  [("Честно предупредить и предложить замену", -18000, 8, "negotiation", "care", "Успел объясниться и предложил альтернативу: клиенты остались, но срочная закупка стоила 18 000 ₽."),
+   ("Закупить любой ценой", -72000, 1, "plan", "impulsive", "Товар приехал вовремя, но аварийная закупка съела 72 000 ₽. Скорость не всегда равна прибыли."),
+   ("Ничего не говорить", -95000, -19, "turnaround", "avoid", "Покупатели потребовали возвраты и компенсации. Потери 95 000 ₽ плюс репутационный урон.")]),
+ ("Негативный пост стал вирусным", "📱 Клиент выложил жалобу, её активно пересылают. Как спасёшь репутацию?",
+  [("Разобраться и исправить публично", -22000, 10, "negotiation", "care", "Компенсировал ошибку и показал ответственность. Минус 22 000 ₽, но доверие растёт."),
+   ("Купить хвалебные отзывы", -42000, -22, "growth", "impulsive", "Накрутку заметили. Бюджет 42 000 ₽ пропал, а аудитория перестала верить отзывам."),
+   ("Удалить жалобу и молчать", -68000, -16, "turnaround", "avoid", "История разгорелась сильнее: отмены и возвраты обошлись в 68 000 ₽.")]),
+ ("Крупный клиент просит срочный заказ", "🎯 Большой заказ может удвоить выручку, но срок нереалистичен. Что обещаешь?",
+  [("Предложить пилот и честный срок", -15000, 7, "plan", "care", "Согласовал пилот. Подготовка стоила 15 000 ₽, зато не сорвал обещание."),
+   ("Согласиться на всё без расчёта", -110000, -15, "plan", "impulsive", "Не вывезли объём: штрафы и переделки — 110 000 ₽."),
+   ("Сразу отказаться", 0, -2, "negotiation", "avoid", "Денег не потерял, но упустил шанс проверить новые возможности.")])
+]
+COURSE_V8 = {
+ "growth": ("Продвижение бизнеса: маркетинговые инструменты для роста продаж", "https://kurs.alfabank.ru/courses/prodvizhenie-biznesa-marketingovye-instrumenty-dlya-rosta-prodazh/"),
+ "plan": ("Бизнес-план: от цели к результату", "https://kurs.alfabank.ru/courses/biznes-plan-ot-celi-k-rezultatu/"),
+ "negotiation": ("Искусство переговоров", "https://kurs.alfabank.ru/courses/iskusstvo-peregovorov/"),
+ "turnaround": ("Перезагрузи свой бизнес", "https://kurs.alfabank.ru/courses/prakticheskij-intensiv-perezagruzi-svoj-biznes-s-alfa-bankom/"),
+ "ai": ("ИИ-решения для бизнеса", "https://kurs.alfabank.ru/courses/ii-resheniya-dlya-biznesa-prakticheskij-intensiv/"),
+ "agents": ("Автоматизация бизнеса: ИИ-агент за 2 недели", "https://kurs.alfabank.ru/courses/avtomatizaciya-biznesa-ii-agent-za-2-nedeli/"),
+ "tax": ("Налоговый учёт на УСН без штрафов и ошибок", "https://kurs.alfabank.ru/courses/nalogovyj-uchyot-na-usn-bez-shtrafov-i-oshibok/"),
+ "marketplace": ("УСН на маркетплейсах", "https://kurs.alfabank.ru/courses/usn-na-marketplejsah-osobennosti-nalogovogo-uchyota/"),
+ "ved": ("ВЭД-2026", "https://kurs.alfabank.ru/courses/vehd-2026-chto-izmenitsya-v-zakonah-i-kak-dejstvovat-biznesu/"),
+ "imports": ("Альфа-импортёры", "https://kurs.alfabank.ru/courses/alfa-importyory-ot-idei-do-strategii-2-potok/"),
+ "master": ("Мастерская искусственного интеллекта", "https://kurs.alfabank.ru/courses/masterskaya-iskusstvennogo-intellekta-instrumenty-dlya-biznesa/"),
+ "backend": ("Безопасная разработка Backend", "https://kurs.alfabank.ru/courses/bezopasnaya-razrabotka-backend/"),
+ "aifund": ("Искусственный интеллект в малом бизнесе: теория и практика", "https://kurs.alfabank.ru/courses/iskusstvennyj-intellekt-v-malom-biznese-teoriya-i-praktika/"),
+ "aifund2": ("Искусственный интеллект в малом бизнесе: теория и практика — II", "https://kurs.alfabank.ru/courses/iskusstvennyj-intellekt-v-malom-biznese-teoriya-i-praktika2/"),
+}
+def event_v8(g):
+    return SURPRISES[g["seed"] % len(SURPRISES)]
+
+def profile_v8(g):
+    flags = g.get("risk_flags", [])
+    history = g["history"]
+    if "impulsive" in flags:
+        return "Азартный ускоритель", "Ты не боишься быстрых решений.", "Сначала считай цену риска и проверяй реалистичность обещаний.", ["plan", "turnaround"]
+    if "avoid" in flags:
+        return "Осторожный наблюдатель", "Ты стремишься защитить ресурсы.", "Не избегай неудобных разговоров: молчание тоже обходится дорого.", ["negotiation", "turnaround"]
+    if sum(h["topic"]=="marketing" for h in history)>=2:
+        return "Драйвер роста", "Ты умеешь искать новые продажи.", "Проверяй маржу и мощность команды до масштабирования.", ["growth","plan"]
+    if sum(h["topic"] in ("service","team") for h in history)>=2:
+        return "Системный управленец", "Ты заботишься о качестве и людях.", "Пора добавлять эксперименты с ростом и автоматизацией.", ["agents","growth"]
+    return "Взвешенный предприниматель", "Ты ищешь баланс между ростом и устойчивостью.", "Построй план на случай непредвиденных событий.", ["plan","ai"]
+
+def picks_v8(g):
+    keys = list(profile_v8(g)[3])
+    if g.get("debt",0) or g["cash"] < g["capital"]*.25:
+        keys.insert(0,"turnaround")
+    if g["business"]=="shop":
+        keys.insert(0,"marketplace")
+    for h in g["history"]:
+        match={"marketing":"growth","finance":"plan","money":"plan","team":"agents","service":"negotiation","start":"plan"}.get(h["topic"])
+        if match: keys.append(match)
+    return list(dict.fromkeys(keys))[:3]
+
+def visual_v8(g):
+    values=[m["profit"] for m in g.get("monthly",[])]
+    if not values: return "🌱 Продажи ещё не начались"
+    lo,hi=min(values),max(values)
+    bars="".join("▁▂▃▄▅▆▇█"[min(7,int((v-lo)*7/(hi-lo)))] if hi>lo else "▄" for v in values)
+    return "📈 Прибыль по месяцам: "+bars+"\n"+("🟢 Последний месяц в плюсе" if values[-1]>=0 else "🔴 Последний месяц убыточный")
+
 def sector(game):
     return BUSINESSES[game["business"]]
 
@@ -218,7 +283,7 @@ def create_game(uid, experience, industry):
         "goodwill": 1.0, "retention": 1.0, "monthly": [], "history": [],
         "oneoff": 0, "month_marketing": 0, "month_boost": 1.0,
         "investments": 0, "last_explanation": "", "finished": False,
-        "seed": random.randrange(1, 1000000000),
+        "seed": random.randrange(1, 1000000000), "risk_flags": [],
     }
 
 
@@ -329,11 +394,18 @@ def apply_action(game, index):
             explanation = "\u0422\u044b \u0441\u043e\u0445\u0440\u0430\u043d\u0438\u043b \u0437\u0430\u043f\u0430\u0441 \u0438 \u0432\u043b\u043e\u0436\u0438\u043b 10 000 \u20bd \u0432 \u0442\u043e\u0447\u0435\u0447\u043d\u044b\u0435 \u043a\u043e\u043c\u043c\u0443\u043d\u0438\u043a\u0430\u0446\u0438\u0438. \u0420\u043e\u0441\u0442 \u0441\u043f\u043e\u043a\u043e\u0439\u043d\u0435\u0435, \u0437\u0430\u0442\u043e \u0440\u0438\u0441\u043a \u043c\u0435\u043d\u044c\u0448\u0435."
             topic = "finance"
         add_history(game, FINAL_CHOICES[index][0], explanation, topic)
+    elif step == 6:
+        option = event_v8(game)[2][index]
+        label, delta, trust_change, topic, flag, explanation = option
+        game["cash"] += delta
+        game["trust"] += trust_change
+        if flag in ("impulsive","avoid"): game.setdefault("risk_flags",[]).append(flag)
+        add_history(game, label, explanation, topic, -delta)
     else:
         raise ValueError("Invalid stage")
     game["trust"] = max(15, min(95, game["trust"]))
     game["stage"] += 1
-    if game["stage"] >= 2:
+    if 2 <= game["stage"] <= 6:
         # Month 1 follows price decision; each following decision settles one more month.
         settle_month(game)
     if game["stage"] == ROUNDS:
@@ -399,6 +471,8 @@ def stage_choices(game):
         return [(x[0], x[2]) for x in CAPACITY_CHOICES]
     if s == 5:
         return [(x[0], x[2]) for x in FINAL_CHOICES]
+    if s == 6:
+        return [(x[0], x[5]) for x in event_v8(game)[2]]
     return []
 
 
@@ -504,6 +578,9 @@ def scene(g):
                 f"{rub(last['profit'])}. \u041d\u0430 \u0441\u0447\u0451\u0442\u0435 {rub(g['cash'])}.\n\n"
                 "\u041f\u043e\u044f\u0432\u0438\u043b\u0441\u044f \u0448\u0430\u043d\u0441 \u0443\u0441\u043a\u043e\u0440\u0438\u0442\u044c\u0441\u044f. \u041d\u043e \u0440\u043e\u0441\u0442 \u043c\u043e\u0436\u0435\u0442 \u043f\u043e\u0442\u0440\u0435\u0431\u043e\u0432\u0430\u0442\u044c \u0434\u0435\u043d\u0435\u0433 \u0440\u0430\u043d\u044c\u0448\u0435, \u0447\u0435\u043c \u043f\u0440\u0438\u043d\u0435\u0441\u0451\u0442 \u043f\u0440\u0438\u0431\u044b\u043b\u044c. "
                 "\u0412 \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0439 \u043c\u0435\u0441\u044f\u0446 \u0442\u044b \u043c\u043e\u0436\u0435\u0448\u044c \u0438\u043d\u0432\u0435\u0441\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0441\u0432\u043e\u0438 \u0434\u0435\u043d\u044c\u0433\u0438, \u0443\u043b\u0443\u0447\u0448\u0438\u0442\u044c \u044d\u043a\u043e\u043d\u043e\u043c\u0438\u043a\u0443, \u043f\u0440\u0438\u0432\u043b\u0435\u0447\u044c \u043a\u0440\u0435\u0434\u0438\u0442 \u0438\u043b\u0438 \u0443\u043a\u0440\u0435\u043f\u0438\u0442\u044c \u0437\u0430\u043f\u0430\u0441.")
+    if s == 6:
+        title, context, _ = event_v8(g)
+        return ("Сюрприз · финальный раунд", title, context)
     raise ValueError("Finished")
 
 
