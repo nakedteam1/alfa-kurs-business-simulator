@@ -1151,7 +1151,7 @@ def smokecheck_v8():
     """Exercise every branch of all seven decisions before accepting webhooks."""
     runs = 0
     for business_key in BUSINESSES:
-        for option_seed in range(4):
+        for option_seed in range(5):
             for experience in ("new", "owner"):
                 g = create_game(0, experience, business_key)
                 g["seed"] = option_seed
@@ -1168,6 +1168,8 @@ def smokecheck_v8():
                 assert all(len(x)<=4096 for x in final_messages_v8(g))
                 assert graphic_v8(g).getbuffer().nbytes>3000
                 runs += 1
+    # Explicitly cover all four regular choices and the additional high-risk fifth option.
+    assert runs >= len(BUSINESSES)*10
     LOG.info("V8 smokecheck passed: %d complete playthroughs", runs)
 
 
