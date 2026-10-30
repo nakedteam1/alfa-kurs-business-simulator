@@ -901,9 +901,32 @@ def start_health_server():
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
 
 
+def smokecheck_v8():
+    """Exercise every branch of all seven decisions before accepting webhooks."""
+    runs = 0
+    for business_key in BUSINESSES:
+        for option_seed in range(4):
+            for experience in ("new", "owner"):
+                g = create_game(0, experience, business_key)
+                g["seed"] = option_seed
+                for step in range(ROUNDS):
+                    assert g["stage"] == step, (business_key, step, g["stage"])
+                    assert scene_text(g), (business_key, step, "empty scene")
+                    options = stage_choices(g)
+                    assert options, (business_key, step, "no choices")
+                    apply_action(g, option_seed % len(options))
+                assert g["finished"] and len(g["monthly"]) == 5
+                assert len(g["history"]) == ROUNDS
+                assert len(picks_v8(g)) > 0
+                assert "Твоя бизнес-история" in final_text(g)
+                runs += 1
+    LOG.info("V8 smokecheck passed: %d complete playthroughs", runs)
+
+
 def main():
     if not TOKEN:
         raise SystemExit("\u0412 .env \u043d\u0435\u0442 TELEGRAM_BOT_TOKEN. \u0421\u043e\u0445\u0440\u0430\u043d\u0438 \u043f\u0440\u0435\u0436\u043d\u0438\u0439 \u0444\u0430\u0439\u043b .env \u0441 \u0442\u043e\u043a\u0435\u043d\u043e\u043c.")
+    smokecheck_v8()
     app = Application.builder().token(TOKEN).build()
     app.bot_data["games"] = load_games()
     app.add_handler(CommandHandler("start", start))
