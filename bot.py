@@ -269,6 +269,56 @@ def visual_v8(g):
     bars="".join("▁▂▃▄▅▆▇█"[min(7,int((v-lo)*7/(hi-lo)))] if hi>lo else "▄" for v in values)
     return "📈 Прибыль по месяцам: "+bars+"\n"+("🟢 Последний месяц в плюсе" if values[-1]>=0 else "🔴 Последний месяц убыточный")
 
+
+# Fourth options are intentionally attractive shortcuts with measurable downside.
+RISK_CHOICES = [
+    ("Запустить сразу три продукта без тестов", "Ставка на всё: расширение ассортимента, запуск и маркетинг разом. Риск кассового разрыва.",
+     125000, -7, "plan", "Сразу три направления вместо проверки одного: списано 125 000 ₽ на спешные запуски. Команда распылилась, спрос остался под вопросом."),
+    ("Снизить цену ниже себестоимости ради охвата", "Громкая акция привлечёт покупателей, но каждый заказ станет убыточным.",
+     18000, -9, "plan", "Ты купил быстрый интерес за 18 000 ₽, а цена опустилась ниже прямых затрат. Теперь каждый новый заказ увеличивает убыток."),
+    ("Игнорировать претензии и гнать новые продажи", "Проблемы сервиса скрыты, пока реклама работает.",
+     47000, -18, "negotiation", "Ты не решил проблему клиентов. Возвраты и компенсации стоили 47 000 ₽, доверие заметно упало."),
+    ("Залить весь бюджет в рекламу без проверки воронки", "Много трафика сегодня — необязательно много прибыльных заказов завтра.",
+     135000, -7, "growth", "135 000 ₽ ушли на рекламный всплеск без проверки мощностей. Заказы появились, но часть потеряна из-за перегрузки."),
+    ("Сократить команду на пике заказов", "Сиюминутная экономия за счёт скорости и качества исполнения.",
+     38000, -21, "agents", "Экономия на людях обернулась 38 000 ₽ компенсаций и проваленными сроками. Мощность бизнеса снизилась."),
+    ("Занять максимум и удвоить рекламу без модели окупаемости", "Быстрые деньги и рост, но выплаты останутся даже при падении спроса.",
+     115000, -11, "turnaround", "Ты взял на себя новые обязательства и срочно потратил 115 000 ₽. Спрос вырос слабее ожиданий, а долг никуда не делся."),
+]
+GOOD_STRATEGY = {
+    0: [("strategy","product"),("strategy","test"),("strategy","niche")],
+    1: [("finance","price_test"),("finance","unit_economics"),("strategy","value")],
+    2: [("customers","service"),("customers","retention"),("growth","discount")],
+    3: [("growth","ads"),("growth","partnership"),("customers","retention")],
+    4: [("team","hiring"),("team","automation"),("finance","lean")],
+    5: [("growth","scale"),("finance","margin"),("finance","credit"),("strategy","steady")],
+}
+def decision_dimensions(step, index):
+    if step == 6:
+        return ("resilience", "care" if index == 0 else "impulse" if index == 1 else "avoid")
+    if index >= len(GOOD_STRATEGY[step]):
+        return ("risk", "impulse" if step != 2 else "avoid")
+    return GOOD_STRATEGY[step][index]
+
+def decision_learning(g, history_item):
+    """Explain intent, observed impact and a useful next-step hypothesis."""
+    stage = history_item["stage"]
+    label = history_item["choice"]
+    category = history_item.get("dimension","strategy")
+    if history_item.get("risky"):
+        return ("Почему сработало плохо: ты выбрал быстрый эффект без проверки последствий. "
+                "Текущая стоимость ошибки видна в резервах, а потеря доверия может сократить и будущие заказы. "
+                "В следующий раз сначала оцени худший сценарий и протестируй решение на малом объёме.")
+    guidance = {
+      "strategy":"Сильная гипотеза начинается с проверки спроса: кто купит продукт и почему именно сейчас?",
+      "finance":"Полезно смотреть не только на оборот, но и на маржу заказа, постоянные расходы и денежный запас.",
+      "customers":"Реакция клиента влияет на повторные покупки: сервис и доверие имеют отложенный эффект.",
+      "growth":"Проверяй не только количество лидов, но и то, успевает ли бизнес обслужить дополнительный спрос.",
+      "team":"Люди и процессы увеличивают мощность, но требуют ресурсов и времени на адаптацию.",
+      "resilience":"Кризис показывает, как ты действуешь под давлением: сберегаешь доверие или покупаешь скорость любой ценой.",
+    }
+    return guidance.get(category, "Оцени последствия решения и выбери одну метрику для проверки гипотезы.")
+
 def sector(game):
     return BUSINESSES[game["business"]]
 
@@ -283,7 +333,7 @@ def create_game(uid, experience, industry):
         "goodwill": 1.0, "retention": 1.0, "monthly": [], "history": [],
         "oneoff": 0, "month_marketing": 0, "month_boost": 1.0,
         "investments": 0, "last_explanation": "", "finished": False,
-        "seed": random.randrange(1, 1000000000), "risk_flags": [], "crisis_impact": 0,
+        "seed": random.randrange(1, 1000000000), "risk_flags": [], "crisis_impact": 0, "decision_scores": {}, "crisis_expense": 0,
     }
 
 
@@ -295,6 +345,15 @@ def add_history(game, choice, consequence, topic, money_change=0):
     game["history"].append({"stage": game["stage"] + 1, "choice": choice, "consequence": consequence,
                             "topic": topic, "immediate_cost": money_change})
     game["last_explanation"] = consequence
+    hist = game["history"][-1]
+    dim, trait = decision_dimensions(game["stage"], game.get("_choice_index", 0))
+    hist["dimension"] = dim
+    hist["trait"] = trait
+    hist["risky"] = bool(game.get("_risky_turn", False))
+    score = game.setdefault("decision_scores", {})
+    score[dim] = score.get(dim, 0) + (1 if not hist["risky"] else -2)
+    score[trait] = score.get(trait, 0) + (1 if not hist["risky"] else -2)
+    hist["learning"] = decision_learning(game, hist)
 
 
 def spend(game, amount, kind="expense"):
@@ -310,6 +369,43 @@ def apply_action(game, index):
     """Apply player decision (pure in-memory); only settle_month creates sales."""
     step = game["stage"]
     b = sector(game)
+    game["_choice_index"] = index
+    game["_risky_turn"] = False
+    if step < 6 and index == len(GOOD_STRATEGY[step]):
+        label, pitch, cost, trust_delta, lesson, consequence = RISK_CHOICES[step]
+        if step == 0:
+            p = b["products"][0]
+            game["product"] = 0
+            game["price"], game["cogs"] = p[1], p[2]
+            game["demand_factor"] = p[3]
+            spend(game, p[4], "investment")
+        if step == 1:
+            game["price"] = max(10, int(game["cogs"] * .83))
+            game["price_factor"] = 1.7
+        if step == 2:
+            game["goodwill"] *= .82
+        if step == 3:
+            game["month_marketing"] = 135000
+            game["month_boost"] = 1.42
+        if step == 4:
+            game["capacity"] = max(1, int(game["capacity"] * .55))
+            game["fixed"] = max(20000, game["fixed"] - 12000)
+        if step == 5:
+            game["cash"] += 155000
+            game["debt"] += 185000
+            game["month_marketing"] = 115000
+            game["month_boost"] = 1.18
+            cost = 0  # Marketing is booked in the fifth month's P&L, not prepaid.
+        if cost:
+            spend(game, cost)
+        game["trust"] = max(15, min(95, game["trust"] + trust_delta))
+        game["_risky_turn"] = True
+        game.setdefault("risk_flags", []).append("impulsive" if step != 2 else "avoid")
+        add_history(game, label, consequence, lesson, cost)
+        game["stage"] += 1
+        if 2 <= game["stage"] <= 6:
+            settle_month(game)
+        return
     if step == 0:
         p = b["products"][index]
         game["product"] = index
@@ -399,6 +495,9 @@ def apply_action(game, index):
         label, delta, trust_change, topic, flag, explanation = option
         game["cash"] += delta
         game["crisis_impact"] = delta
+        game["crisis_expense"] = max(0, -delta)
+        if flag in ("impulsive","avoid"):
+            game["_risky_turn"] = True
         game["trust"] += trust_change
         if flag in ("impulsive","avoid"): game.setdefault("risk_flags",[]).append(flag)
         add_history(game, label, explanation, topic, -delta)
@@ -461,17 +560,18 @@ def current_step(game):
 def stage_choices(game):
     s = current_step(game)
     if s == 0:
-        return [(p[0], "\u0426\u0435\u043d\u0430 \u0437\u0430 \u0437\u0430\u043a\u0430\u0437: " + rub(p[1]) + "; \u043f\u0440\u044f\u043c\u044b\u0435 \u0437\u0430\u0442\u0440\u0430\u0442\u044b: " + rub(p[2]) + ". " + p[5]) for p in sector(game)["products"]]
+        base = [(p[0], f"Чек {rub(p[1])}; себестоимость {rub(p[2])}. {p[5]}") for p in sector(game)["products"]]
+        return base + [(RISK_CHOICES[0][0], RISK_CHOICES[0][1])]
     if s == 1:
-        return [(x[0], x[3]) for x in PRICE_CHOICES]
+        return [(x[0], x[3]) for x in PRICE_CHOICES] + [(RISK_CHOICES[1][0], RISK_CHOICES[1][1])]
     if s == 2:
-        return [(x[0], x[2]) for x in FEEDBACK_CHOICES]
+        return [(x[0], x[2]) for x in FEEDBACK_CHOICES] + [(RISK_CHOICES[2][0], RISK_CHOICES[2][1])]
     if s == 3:
-        return [(x[0], x[2]) for x in MARKETING_CHOICES]
+        return [(x[0], x[2]) for x in MARKETING_CHOICES] + [(RISK_CHOICES[3][0], RISK_CHOICES[3][1])]
     if s == 4:
-        return [(x[0], x[2]) for x in CAPACITY_CHOICES]
+        return [(x[0], x[2]) for x in CAPACITY_CHOICES] + [(RISK_CHOICES[4][0], RISK_CHOICES[4][1])]
     if s == 5:
-        return [(x[0], x[2]) for x in FINAL_CHOICES]
+        return [(x[0], x[2]) for x in FINAL_CHOICES] + [(RISK_CHOICES[5][0], RISK_CHOICES[5][1])]
     if s == 6:
         return [(x[0], x[5]) for x in event_v8(game)[2]]
     return []
