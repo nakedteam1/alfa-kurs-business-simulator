@@ -31,7 +31,7 @@ TOKEN = os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN")
 SAVE = Path(os.getenv("GAME_STATE_PATH", str(Path(__file__).with_name("simulator_v7_games.json"))))
 VERSION = 7
 ROUNDS = 6
-PROMO = "\u0421\u0418\u041c\u0423\u041b\u042f\u0422\u041e\u0420"
+PROMO = "Симулятор"
 CATALOG = "https://kurs.alfabank.ru/courses/"
 PLUS = "https://kurs.alfabank.ru/subscriptions/subscription/"
 PLUS_CATALOG = "https://kurs.alfabank.ru/subscriptions/subscription/catalog/"
@@ -578,8 +578,8 @@ def final_text(g):
         lines.append(f"\u2022 <a href=\"{esc(tracked_url(url, g))}\">{esc(name)}</a>")
     lines += [
         "", "\U0001f381 <b>\u0411\u043e\u043d\u0443\u0441 \u0437\u0430 \u043f\u0440\u043e\u0445\u043e\u0436\u0434\u0435\u043d\u0438\u0435</b>",
-        f"\u041f\u0440\u043e\u043c\u043e\u043a\u043e\u0434 <code>{PROMO}</code> \u2014 \u0441\u043a\u0438\u0434\u043a\u0430 20% \u043d\u0430 \u043f\u043b\u0430\u0442\u043d\u044b\u0439 \u043a\u043e\u043d\u0442\u0435\u043d\u0442 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0430 \u043f\u043e\u0441\u043b\u0435 \u0430\u043a\u0442\u0438\u0432\u0430\u0446\u0438\u0438 \u0430\u043a\u0446\u0438\u0438 \u043d\u0430 \u0441\u0430\u0439\u0442\u0435.",
-        "\u041e\u043d \u043d\u0435 \u0432\u043b\u0438\u044f\u0435\u0442 \u043d\u0430 \u0438\u0433\u0440\u043e\u0432\u043e\u0439 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442. \u041d\u0435\u043e\u0431\u0445\u043e\u0434\u0438\u043c\u043e \u043f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u0443\u0441\u043b\u043e\u0432\u0438\u044f \u043f\u0440\u0438\u043c\u0435\u043d\u0435\u043d\u0438\u044f \u043f\u0440\u0438 \u043e\u043f\u043b\u0430\u0442\u0435.",
+        f"Промокод <code>{PROMO}</code> даёт скидку 20% на платные материалы Альфа-Курса и уже добавлен в ссылки на курсы.",
+        "Скидка автоматически подтягивается при переходе из симулятора.",
         "", "<i>\u0418\u0433\u0440\u043e\u0432\u0430\u044f \u044d\u043a\u043e\u043d\u043e\u043c\u0438\u043a\u0430 \u0443\u043f\u0440\u043e\u0449\u0435\u043d\u0430: \u044d\u0442\u043e \u043c\u043e\u0434\u0435\u043b\u044c \u0434\u043b\u044f \u043e\u0431\u0443\u0447\u0435\u043d\u0438\u044f, \u0430 \u043d\u0435 \u0431\u0438\u0437\u043d\u0435\u0441-\u043f\u0440\u043e\u0433\u043d\u043e\u0437. \u041d\u0430\u043b\u043e\u0433\u0438, \u043a\u043e\u043c\u0438\u0441\u0441\u0438\u0438 \u0438 \u0430\u043c\u043e\u0440\u0442\u0438\u0437\u0430\u0446\u0438\u044f \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e \u043d\u0435 \u043c\u043e\u0434\u0435\u043b\u0438\u0440\u0443\u044e\u0442\u0441\u044f.</i>",
     ]
     return "\n".join(lines)
@@ -751,12 +751,15 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(report_text(g), parse_mode=ParseMode.HTML) if g else await q.message.reply_text("\u041d\u0430\u0447\u043d\u0438 /start")
     elif data == "promo":
         await q.message.reply_text(
-            f"\U0001f381 \u0422\u0432\u043e\u0439 \u0431\u043e\u043d\u0443\u0441 \u0437\u0430 \u0438\u0433\u0440\u0443: <code>{PROMO}</code>\n\n"
-            "\u0417\u0430\u044f\u0432\u043b\u0435\u043d\u043d\u0430\u044f \u0441\u043a\u0438\u0434\u043a\u0430 \u2014 20% \u043d\u0430 \u043f\u043b\u0430\u0442\u043d\u044b\u0435 \u043c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u044b. \u0421\u043a\u043e\u043f\u0438\u0440\u0443\u0439 \u043f\u0440\u043e\u043c\u043e\u043a\u043e\u0434 \u0438 \u0438\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0439 \u0435\u0433\u043e \u043f\u0440\u0438 \u043e\u0444\u043e\u0440\u043c\u043b\u0435\u043d\u0438\u0438 \u043f\u043e\u043a\u0443\u043f\u043a\u0438, "
-            "\u0442\u043e\u043b\u044c\u043a\u043e \u0435\u0441\u043b\u0438 \u0430\u043a\u0446\u0438\u044f \u0430\u043a\u0442\u0438\u0432\u0438\u0440\u043e\u0432\u0430\u043d\u0430 \u043d\u0430 \u0441\u0430\u0439\u0442\u0435.\n\n"
-            "\u0414\u043e \u0437\u0430\u043f\u0443\u0441\u043a\u0430 \u0430\u043a\u0446\u0438\u0438 \u043d\u0435\u043e\u0431\u0445\u043e\u0434\u0438\u043c\u043e \u043d\u0430\u0441\u0442\u0440\u043e\u0438\u0442\u044c \u043f\u0440\u0430\u0432\u0438\u043b\u0430 \u0441\u043a\u0438\u0434\u043a\u0438 \u0432 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0435 \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u043e\u0444\u043e\u0440\u043c\u043b\u0435\u043d\u0438\u0435 \u0437\u0430\u043a\u0430\u0437\u043e\u0432.",
+            f"🎁 Твой бонус: промокод <code>{PROMO}</code> на скидку 20%.\n\n"
+            "При переходе по ссылкам симулятора промокод уже подставлен автоматически.\n"
+            "В подписке Курс+ — 100+ курсов и подкастов для бизнеса.",
             parse_mode=ParseMode.HTML,
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("\u041f\u0435\u0440\u0435\u0439\u0442\u0438 \u0432 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441", url=tracked_url(CATALOG, g))], [InlineKeyboardButton("\u041e \u043f\u043e\u0434\u043f\u0438\u0441\u043a\u0435 \u041a\u0443\u0440\u0441+", url=tracked_url(PLUS, g))] ]))
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("Выбрать курс", url=tracked_url(CATALOG, g))],
+                [InlineKeyboardButton("Подписка Курс+ · 100+ материалов", url=tracked_url(PLUS, g))],
+            ]),
+        )
     elif data.startswith("act:"):
         if not g or g["finished"]:
             return await q.message.reply_text("\u041f\u0430\u0440\u0442\u0438\u044f \u0437\u0430\u043a\u043e\u043d\u0447\u0438\u043b\u0430\u0441\u044c. \u041d\u0430\u043f\u0438\u0448\u0438 /newgame")
