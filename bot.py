@@ -283,7 +283,7 @@ def create_game(uid, experience, industry):
         "goodwill": 1.0, "retention": 1.0, "monthly": [], "history": [],
         "oneoff": 0, "month_marketing": 0, "month_boost": 1.0,
         "investments": 0, "last_explanation": "", "finished": False,
-        "seed": random.randrange(1, 1000000000), "risk_flags": [],
+        "seed": random.randrange(1, 1000000000), "risk_flags": [], "crisis_impact": 0,
     }
 
 
@@ -398,6 +398,7 @@ def apply_action(game, index):
         option = event_v8(game)[2][index]
         label, delta, trust_change, topic, flag, explanation = option
         game["cash"] += delta
+        game["crisis_impact"] = delta
         game["trust"] += trust_change
         if flag in ("impulsive","avoid"): game.setdefault("risk_flags",[]).append(flag)
         add_history(game, label, explanation, topic, -delta)
@@ -643,6 +644,7 @@ def final_text(g):
         f"📉 Итоговая прибыль: {rub(r['profit'])}",
         f"💳 Непогашенный долг: {rub(g['debt'])}",
         f"🧾 Упущенные заказы: {r['lost']}",
+        f"🎲 Влияние неожиданного события: {rub(g.get('crisis_impact',0))}",
         "", "🎬 <b>История решений и последствия</b>",
     ]
     for h in g["history"]:
@@ -789,10 +791,17 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
-        "/start \u2014 \u043d\u0430\u0447\u0430\u0442\u044c \u0438\u043b\u0438 \u043f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c\n/newgame \u2014 \u043d\u043e\u0432\u044b\u0439 \u0437\u0430\u043f\u0443\u0441\u043a\n/stats \u2014 \u043f\u0440\u043e\u0432\u0435\u0440\u0438\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438\n/profile \u2014 \u0438\u0441\u0442\u043e\u0440\u0438\u044f \u0440\u0435\u0448\u0435\u043d\u0438\u0439\n/help \u2014 \u043f\u043e\u043c\u043e\u0449\u044c\n\n"
-        "\u0424\u043e\u0440\u043c\u0443\u043b\u044b: \u0432\u044b\u0440\u0443\u0447\u043a\u0430 = \u043e\u043f\u043b\u0430\u0447\u0435\u043d\u043d\u044b\u0435 \u0437\u0430\u043a\u0430\u0437\u044b \u00d7 \u0446\u0435\u043d\u0430; \u043f\u0440\u0438\u0431\u044b\u043b\u044c = \u0432\u044b\u0440\u0443\u0447\u043a\u0430 \u2212 \u0441\u0435\u0431\u0435\u0441\u0442\u043e\u0438\u043c\u043e\u0441\u0442\u044c \u2212 \u043f\u043e\u0441\u0442\u043e\u044f\u043d\u043d\u044b\u0435 \u0440\u0430\u0441\u0445\u043e\u0434\u044b \u2212 \u043f\u0440\u043e\u0434\u0432\u0438\u0436\u0435\u043d\u0438\u0435 \u2212 \u0434\u0440\u0443\u0433\u0438\u0435 \u0440\u0430\u0441\u0445\u043e\u0434\u044b. "
-        "\u0418\u043d\u0432\u0435\u0441\u0442\u0438\u0446\u0438\u0438 \u0441\u043d\u0438\u0436\u0430\u044e\u0442 \u0434\u0435\u043d\u044c\u0433\u0438 \u043d\u0430 \u0441\u0447\u0451\u0442\u0435, \u043d\u043e \u043d\u0435 \u0441\u0447\u0438\u0442\u0430\u044e\u0442\u0441\u044f \u0442\u0435\u043a\u0443\u0449\u0438\u043c \u0440\u0430\u0441\u0445\u043e\u0434\u043e\u043c. \u041a\u0440\u0435\u0434\u0438\u0442 \u0443\u0432\u0435\u043b\u0438\u0447\u0438\u0432\u0430\u0435\u0442 \u0434\u0435\u043d\u044c\u0433\u0438 \u0438 \u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u0441\u0442\u0432\u0430.\n\n"
-        "\u041f\u0440\u043e\u043c\u043e\u043a\u043e\u0434 \u0421\u0418\u041c\u0423\u041b\u042f\u0422\u041e\u0420 \u043d\u0430 20% \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 \u0442\u043e\u043b\u044c\u043a\u043e \u043f\u043e\u0441\u043b\u0435 \u0432\u043a\u043b\u044e\u0447\u0435\u043d\u0438\u044f \u0430\u043a\u0446\u0438\u0438 \u043d\u0430 \u0441\u0442\u043e\u0440\u043e\u043d\u0435 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0430.")
+        "🎮 <b>Бизнес-симулятор Альфа-Курса</b>\n\n"
+        "/start — начать или продолжить игру\n"
+        "/newgame — запустить новую историю\n"
+        "/stats — подробная экономика бизнеса\n"
+        "/profile — история твоих решений\n\n"
+        "Семь решений, включая неожиданный кризис. Выбор влияет на прибыль, "
+        "денежный резерв и доверие клиентов. В конце — твой управленческий профиль, "
+        "советы по развитию и подборка курсов Альфа-Курса.",
+        parse_mode=ParseMode.HTML)
+
+
 
 
 async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
