@@ -626,39 +626,38 @@ def ending(g):
     }
 
 
+
 def final_text(g):
     r = ending(g)
+    style, strong, improve, tags = profile_v8(g)
     lines = [
-        "\U0001f3c1 <b>\u0424\u0438\u043d\u0430\u043b: \u0411\u0438\u0437\u043d\u0435\u0441-\u0441\u0438\u043c\u0443\u043b\u044f\u0442\u043e\u0440 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0430</b>",
-        f"{sector(g)['icon']} <b>{esc(r['business'])}</b> \u00b7 5 \u043c\u0435\u0441\u044f\u0446\u0435\u0432 \u00b7 6 \u0440\u0435\u0448\u0435\u043d\u0438\u0439",
-        "",
-        f"<b>{esc(r['title'])}</b>", esc(r["description"]), "",
-        "\U0001f4ca <b>\u0427\u0442\u043e \u043f\u043e\u043b\u0443\u0447\u0438\u043b\u043e\u0441\u044c</b>",
-        f"\u0412\u044b\u0440\u0443\u0447\u043a\u0430 \u0437\u0430 5 \u043c\u0435\u0441\u044f\u0446\u0435\u0432: <b>{rub(r['revenue'])}</b>",
-        f"\u041f\u0440\u0438\u0431\u044b\u043b\u044c \u0437\u0430 5 \u043c\u0435\u0441\u044f\u0446\u0435\u0432: <b>{rub(r['profit'])}</b>",
-        f"\u041e\u043f\u043b\u0430\u0447\u0435\u043d\u043d\u044b\u0445 \u0437\u0430\u043a\u0430\u0437\u043e\u0432: <b>{r['orders']}</b> \u00b7 \u0423\u043f\u0443\u0449\u0435\u043d\u043d\u044b\u0445: <b>{r['lost']}</b>",
-        f"\u041d\u0430 \u0441\u0447\u0451\u0442\u0435: <b>{rub(r['cash'])}</b>",
-        f"\u041d\u0435\u043e\u043f\u043b\u0430\u0447\u0435\u043d\u043d\u044b\u0435 \u043e\u0431\u044f\u0437\u0430\u0442\u0435\u043b\u044c\u0441\u0442\u0432\u0430 \u043f\u043e \u043a\u0440\u0435\u0434\u0438\u0442\u0443: <b>{rub(g['debt'])}</b>",
-        f"\u0414\u0435\u043d\u044c\u0433\u0438 \u0437\u0430 \u0432\u044b\u0447\u0435\u0442\u043e\u043c \u0434\u043e\u043b\u0433\u0430: <b>{rub(r['net_cash'])}</b>",
-        f"\u0418\u043d\u0432\u0435\u0441\u0442\u0438\u0446\u0438\u0438 \u0432 \u0437\u0430\u043f\u0443\u0441\u043a \u0438 \u043e\u0431\u043e\u0440\u0443\u0434\u043e\u0432\u0430\u043d\u0438\u0435: {rub(r['investment'])}",
-        "", "\U0001f9e0 <b>\u0422\u0432\u043e\u0438 \u0440\u0435\u0448\u0435\u043d\u0438\u044f</b>",
+        "🏁 <b>Твоя бизнес-история: финал</b>",
+        f"{sector(g)['icon']} <b>{esc(sector(g)['name'])}</b> · 7 решений · 5 месяцев",
+        "", "🧭 <b>Твой стиль управления</b>",
+        f"<b>{esc(style)}</b>",
+        f"💪 <b>Сильная сторона:</b> {esc(strong)}",
+        f"🎯 <b>Что подтянуть:</b> {esc(improve)}",
+        "", visual_v8(g),
+        f"💰 Деньги на счёте: <b>{rub(g['cash'])}</b>",
+        f"📊 Выручка за пять месяцев: {rub(r['revenue'])}",
+        f"📉 Итоговая прибыль: {rub(r['profit'])}",
+        f"💳 Непогашенный долг: {rub(g['debt'])}",
+        f"🧾 Упущенные заказы: {r['lost']}",
+        "", "🎬 <b>История решений и последствия</b>",
     ]
     for h in g["history"]:
-        lines.append(f"{h['stage']}. {esc(h['choice'])}")
-    lines += [
-        "", "\U0001f4da <b>\u0427\u0442\u043e \u0438\u0437\u0443\u0447\u0438\u0442\u044c \u0434\u0430\u043b\u044c\u0448\u0435</b>",
-        "\u041f\u043e\u0434\u043e\u0431\u0440\u0430\u043b\u0438 \u043c\u0430\u0442\u0435\u0440\u0438\u0430\u043b\u044b \u043f\u043e\u0434 \u0442\u043e, \u0447\u0442\u043e \u043f\u0440\u043e\u0438\u0441\u0445\u043e\u0434\u0438\u043b\u043e \u0441 \u0442\u0432\u043e\u0438\u043c \u0431\u0438\u0437\u043d\u0435\u0441\u043e\u043c.",
-    ]
-    topics = r["topics"][:]
-    for key in topics[:2]:
-        name, url = COURSES[key]
-        lines.append(f"\u2022 <a href=\"{esc(tracked_url(url, g))}\">{esc(name)}</a>")
-    lines += [
-        "", "\U0001f381 <b>\u0411\u043e\u043d\u0443\u0441 \u0437\u0430 \u043f\u0440\u043e\u0445\u043e\u0436\u0434\u0435\u043d\u0438\u0435</b>",
-        f"Промокод <code>{PROMO}</code> даёт скидку 20% на платные материалы Альфа-Курса и уже добавлен в ссылки на курсы.",
-        "Скидка автоматически подтягивается при переходе из симулятора.",
-        "", "<i>\u0418\u0433\u0440\u043e\u0432\u0430\u044f \u044d\u043a\u043e\u043d\u043e\u043c\u0438\u043a\u0430 \u0443\u043f\u0440\u043e\u0449\u0435\u043d\u0430: \u044d\u0442\u043e \u043c\u043e\u0434\u0435\u043b\u044c \u0434\u043b\u044f \u043e\u0431\u0443\u0447\u0435\u043d\u0438\u044f, \u0430 \u043d\u0435 \u0431\u0438\u0437\u043d\u0435\u0441-\u043f\u0440\u043e\u0433\u043d\u043e\u0437. \u041d\u0430\u043b\u043e\u0433\u0438, \u043a\u043e\u043c\u0438\u0441\u0441\u0438\u0438 \u0438 \u0430\u043c\u043e\u0440\u0442\u0438\u0437\u0430\u0446\u0438\u044f \u043e\u0442\u0434\u0435\u043b\u044c\u043d\u043e \u043d\u0435 \u043c\u043e\u0434\u0435\u043b\u0438\u0440\u0443\u044e\u0442\u0441\u044f.</i>",
-    ]
+        lines.extend([f"<b>{h['stage']}. {esc(h['choice'])}</b>", "↳ "+esc(h["consequence"])])
+    lines.extend(["", "📚 <b>Твоя персональная подборка</b>",
+                  "Материалы выбраны по твоим решениям, ошибкам и стилю управления."])
+    for key in picks_v8(g):
+        name, url = COURSE_V8[key]
+        lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(name)}</a>")
+    lines.extend([
+        f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Подписка Курс+: 100+ курсов и подкастов</a>",
+        "", "🎁 <b>Твой бонус</b>",
+        f"По ссылкам выше автоматически применяется промокод <code>{PROMO}</code> на скидку 20%.",
+        "", "<i>Это учебная игра. Финансовые показатели — модель, а не прогноз.</i>",
+    ])
     return "\n".join(lines)
 
 
@@ -686,8 +685,9 @@ def choice_keyboard(g):
             topic = "finance" if g["monthly"][-1]["profit"] < 0 else "service"
         else:
             topic = "team" if g["monthly"][-1]["lost"] else "marketing"
-        title, url = COURSES[topic]
-        rows.append([InlineKeyboardButton("\U0001f4da \u041f\u043e \u0442\u0435\u043c\u0435: " + title, url=tracked_url(url, g))])
+        lookup = {"finance":"plan","service":"negotiation","team":"agents","marketing":"growth"}
+        title, url = COURSE_V8[lookup[topic]]
+        rows.append([InlineKeyboardButton("📚 По теме: " + title, url=tracked_url(url, g))])
     return InlineKeyboardMarkup(rows)
 
 
@@ -702,10 +702,16 @@ def final_keyboard(g):
 
 def scene_text(g):
     label, title, body = scene(g)
-    details = stage_choices(g)
-    choices = "\n".join(f"<b>{i+1}.</b> {esc(name)} \u2014 {esc(info)}" for i, (name, info) in enumerate(details))
-    return (f"{sector(g)['icon']} <b>{esc(label)}</b> \u00b7 \u0448\u0430\u0433 {g['stage']+1}/{ROUNDS}\n\n"
-            f"<b>{esc(title)}</b>\n\n{esc(body)}\n\n{choices}\n\n{short_status(g)}")
+    options = stage_choices(g)
+    actions = "\n".join(f"<b>{i+1}.</b> {esc(name)} — {esc(info)}" for i,(name,info) in enumerate(options))
+    if g["stage"] == 6:
+        return (f"🎲 <b>БОНУСНЫЙ РАУНД · 7/7</b>\n\n"
+                f"<b>{esc(title)}</b>\n\n{esc(body)}\n\n{actions}\n\n"
+                f"💰 Резерв: {rub(g['cash'])} · 🤝 Доверие: {g['trust']}/95")
+    return (f"{sector(g)['icon']} <b>{esc(label)}</b> · шаг {g['stage']+1}/{ROUNDS}\n\n"
+            f"<b>{esc(title)}</b>\n\n{esc(body)}\n\n{actions}\n\n"
+            + visual_v8(g) + f"\n💰 Резерв: {rub(g['cash'])} · 🤝 Доверие: {g['trust']}/95\n"
+            + "📊 Цифры подробнее: /stats")
 
 
 def load_games():
@@ -743,12 +749,12 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def welcome(message):
     await message.reply_text(
-        "\U0001f3ae <b>\u0411\u0438\u0437\u043d\u0435\u0441-\u0441\u0438\u043c\u0443\u043b\u044f\u0442\u043e\u0440 \u0410\u043b\u044c\u0444\u0430-\u041a\u0443\u0440\u0441\u0430</b>\n\n"
-        "\u041f\u044f\u0442\u044c \u0438\u0433\u0440\u043e\u0432\u044b\u0445 \u043c\u0435\u0441\u044f\u0446\u0435\u0432 \u0438 \u0448\u0435\u0441\u0442\u044c \u0432\u0430\u0436\u043d\u044b\u0445 \u0440\u0435\u0448\u0435\u043d\u0438\u0439: \u0447\u0442\u043e \u043f\u0440\u043e\u0434\u0430\u0432\u0430\u0442\u044c, \u043f\u043e \u043a\u0430\u043a\u043e\u0439 \u0446\u0435\u043d\u0435, \u043a\u0430\u043a \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u0441 \u043a\u043b\u0438\u0435\u043d\u0442\u0430\u043c\u0438, "
-        "\u043a\u0443\u0434\u0430 \u0432\u043a\u043b\u0430\u0434\u044b\u0432\u0430\u0442\u044c \u0434\u0435\u043d\u044c\u0433\u0438 \u0438 \u043a\u043e\u0433\u0434\u0430 \u0440\u0430\u0441\u0442\u0438.\n\n"
-        "\u0417\u0430\u043a\u0430\u0437\u044b \u043f\u0440\u0435\u0432\u0440\u0430\u0449\u0430\u044e\u0442\u0441\u044f \u0432 \u0432\u044b\u0440\u0443\u0447\u043a\u0443, \u0430 \u0440\u0430\u0441\u0445\u043e\u0434\u044b \u0432\u044b\u0447\u0438\u0442\u0430\u044e\u0442\u0441\u044f \u0438\u0437 \u043d\u0435\u0451. \u0420\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442 \u0437\u0430\u0432\u0438\u0441\u0438\u0442 \u043e\u0442 \u0442\u0432\u043e\u0438\u0445 \u0440\u0435\u0448\u0435\u043d\u0438\u0439 \u2014 "
-        "\u043d\u0435 \u043d\u0443\u0436\u043d\u043e \u0432\u044b\u0431\u0438\u0440\u0430\u0442\u044c '\u043f\u0440\u0430\u0432\u0438\u043b\u044c\u043d\u044b\u0439' \u043e\u0442\u0432\u0435\u0442.\n\n"
-        "\u23f1 \u041f\u0440\u0438\u043c\u0435\u0440\u043d\u043e 4\u20136 \u043c\u0438\u043d\u0443\u0442.\n\n\u041a\u0430\u043a\u043e\u0439 \u0443 \u0442\u0435\u0431\u044f \u043e\u043f\u044b\u0442?",
+        "🎮 <b>Бизнес-симулятор Альфа-Курса</b>\n\n"
+        "Ты управляешь небольшим бизнесом. Здесь нужно выбирать — а потом смотреть, "
+        "как решения влияют на клиентов, деньги и репутацию.\n\n"
+        "⚡ Шесть раундов и неожиданный седьмой. В конце узнаешь свой стиль управления "
+        "и получишь персональную подборку курсов.\n\n"
+        "⏱ Около 5–7 минут. Какой у тебя опыт?",
         parse_mode=ParseMode.HTML, reply_markup=intro_keyboard())
 
 
@@ -829,12 +835,11 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "promo":
         await q.message.reply_text(
             f"🎁 Твой бонус: промокод <code>{PROMO}</code> на скидку 20%.\n\n"
-            "При переходе по ссылкам симулятора промокод уже подставлен автоматически.\n"
-            "В подписке Курс+ — 100+ курсов и подкастов для бизнеса.",
+            "Он автоматически подставляется по ссылкам из игры. В Курс+ — 100+ курсов и подкастов.",
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("Выбрать курс", url=tracked_url(CATALOG, g))],
-                [InlineKeyboardButton("Подписка Курс+ · 100+ материалов", url=tracked_url(PLUS, g))],
+                [InlineKeyboardButton("Курсы Альфа-Курса", url=tracked_url(CATALOG, g))],
+                [InlineKeyboardButton("Подписка Курс+", url=tracked_url(PLUS, g))],
             ]),
         )
     elif data.startswith("act:"):
@@ -859,7 +864,9 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         note = g["history"][-1]["consequence"]
         if g["monthly"]:
             last = g["monthly"][-1]
-            outcome = f"\u2705 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n\U0001f4a1 {esc(consequence_of_month(g))}\n\n{mini_ledger(g, last)}"
+            outcome = (f"🎬 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n"
+                       + visual_v8(g) + f"\n💰 Резерв: {rub(g['cash'])}\n"
+                       + "📊 Подробный финансовый отчёт — /stats")
         else:
             outcome = f"\u2705 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n{short_status(g)}"
         if g["finished"]:
