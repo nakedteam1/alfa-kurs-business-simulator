@@ -928,7 +928,8 @@ def final_text(g):
     lines.extend([
         f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Подписка Курс+: 100+ курсов и подкастов</a>",
         "", "🎁 <b>Твой бонус</b>",
-        f"По ссылкам выше автоматически применяется промокод <code>{PROMO}</code> на скидку 20%.",
+        f"Промокод <code>{PROMO}</code> даёт скидку 20% на весь платный контент Альфа-Курса. "
+        "Он уже добавлен в ссылки на курсы и подписку Курс+.",
         "", "<i>Это учебная игра. Финансовые показатели — модель, а не прогноз.</i>",
     ])
     return "\n".join(lines)
@@ -1174,7 +1175,8 @@ def final_messages_v8(g):
         n,url=COURSE_V8[key]
         material.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(n)}</a>")
     material.extend([f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курс+ — 100+ курсов и подкастов</a>",
-                     f"🎁 Промокод <code>{PROMO}</code> уже добавлен в ссылки."])
+                     f"🎁 <b>Скидка 20% на весь платный контент Альфа-Курса</b> по промокоду <code>{PROMO}</code>. " 
+                     "Промокод уже подставлен в ссылки на курсы и подписку Курс+ — переходи и выбирай обучение."])
     sections.append("\n".join(material))
     return sections
 
@@ -1401,8 +1403,9 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(report_text(g), parse_mode=ParseMode.HTML) if g else await q.message.reply_text("\u041d\u0430\u0447\u043d\u0438 /start")
     elif data == "promo":
         await q.message.reply_text(
-            f"🎁 Твой бонус: промокод <code>{PROMO}</code> на скидку 20%.\n\n"
-            "Он автоматически подставляется по ссылкам из игры. В Курс+ — 100+ курсов и подкастов.",
+            f"🎁 <b>Скидка 20% на весь платный контент Альфа-Курса</b> по промокоду <code>{PROMO}</code>.\n\n"
+            "Выбирай платные курсы или подписку Курс+ — промокод уже добавлен в ссылки и скидка применится при переходе. "
+            "В подписке Курс+ — 100+ курсов и подкастов.",
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("Курсы Альфа-Курса", url=tracked_url(CATALOG, g))],
@@ -1522,13 +1525,34 @@ def smokecheck_v8():
 
 
 
+
+async def configure_commands(app):
+    """Expose commands in Telegram's / menu; admin commands only in allowed chats."""
+    commands = [
+        BotCommand("start", "Начать или продолжить игру"),
+        BotCommand("newgame", "Новая игра"),
+        BotCommand("stats", "Финансы твоего бизнеса"),
+        BotCommand("profile", "История решений"),
+        BotCommand("help", "Правила и команды"),
+        BotCommand("myid", "Узнать свой Telegram ID"),
+    ]
+    await app.bot.set_my_commands(commands)
+    for admin_id in (x.strip() for x in os.getenv("ADMIN_TELEGRAM_IDS", "").split(",")):
+        if admin_id.isdigit():
+            await app.bot.set_my_commands(
+                commands + [BotCommand("admin", "Админка и статистика")],
+                scope=BotCommandScopeChat(chat_id=int(admin_id)),
+            )
+    LOG.info("Telegram command menu configured")
+
+
 def main():
     if not TOKEN:
         raise SystemExit("\u0412 .env \u043d\u0435\u0442 TELEGRAM_BOT_TOKEN. \u0421\u043e\u0445\u0440\u0430\u043d\u0438 \u043f\u0440\u0435\u0436\u043d\u0438\u0439 \u0444\u0430\u0439\u043b .env \u0441 \u0442\u043e\u043a\u0435\u043d\u043e\u043c.")
     smokecheck_v8()
     if os.getenv("RUN_FULL_SMOKECHECK") == "1":
         deepcheck_v9()
-    app = Application.builder().token(TOKEN).build()
+    app = Application.builder().token(TOKEN).post_init(configure_commands).build()
     app.bot_data["games"] = load_games()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("newgame", newgame))
