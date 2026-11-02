@@ -1384,7 +1384,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if mode not in ("new", "owner"):
             return
         context.user_data["experience"] = mode
-        await q.message.reply_text("Отлично! Теперь выбери бизнес. У каждого своя цена, себестоимость, спрос и расходы.", reply_markup=industry_keyboard())
+        await q.message.reply_text("Отлично! Теперь выберите бизнес. У каждого своя цена, себестоимость, спрос и расходы.", reply_markup=industry_keyboard())
     elif data.startswith("biz:"):
         key = data.split(":", 1)[1]
         if key not in BUSINESSES:
