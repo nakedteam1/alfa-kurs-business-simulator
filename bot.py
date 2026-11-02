@@ -1372,7 +1372,25 @@ def smokecheck_v8():
             assert len(stage_choices(game)) >= 3
             apply_action(game,0)
         assert game["finished"] and len(game["monthly"])==5
-    LOG.info("MVP v9 startup check passed: %d business journeys",len(BUSINESSES))
+    for industry in BUSINESSES:
+        for chosen in range(4):
+            game=create_game(0,"new",industry)
+            apply_action(game,1)
+            prices=stage_choices(game)
+            assert len(prices)==4
+            expected=prices[chosen][0]
+            apply_action(game,chosen)
+            assert game["history"][-1]["choice"]==expected
+            assert rub(game["price"]) in expected
+            assert rub(game["price"]) in game["history"][-1]["consequence"]
+        game=create_game(0,"new",industry)
+        for step in range(ROUNDS):
+            title=scene(game)[1]
+            options=stage_choices(game)
+            assert title.endswith("?") and len(options)>=3
+            assert all(label and not detail for label,detail in options)
+            apply_action(game,0)
+    LOG.info("MVP v9 startup check passed: all business journeys and explicit price choices")
 
 
 
