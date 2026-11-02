@@ -1314,7 +1314,7 @@ def start_health_server():
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
 
 
-def smokecheck_v8():
+def deepcheck_v9():
     """Check six decisions, all businesses, outcomes and message limits."""
     runs = 0
     statuses = set()
@@ -1341,10 +1341,24 @@ def smokecheck_v8():
 
 
 
+def smokecheck_v8():
+    """Tiny boot self-check so sleeping free Render instances start promptly."""
+    for industry in BUSINESSES:
+        game=create_game(0,"new",industry)
+        for step in range(ROUNDS):
+            assert len(stage_choices(game)) >= 3
+            apply_action(game,0)
+        assert game["finished"] and len(game["monthly"])==5
+    LOG.info("MVP v9 startup check passed: %d business journeys",len(BUSINESSES))
+
+
+
 def main():
     if not TOKEN:
         raise SystemExit("\u0412 .env \u043d\u0435\u0442 TELEGRAM_BOT_TOKEN. \u0421\u043e\u0445\u0440\u0430\u043d\u0438 \u043f\u0440\u0435\u0436\u043d\u0438\u0439 \u0444\u0430\u0439\u043b .env \u0441 \u0442\u043e\u043a\u0435\u043d\u043e\u043c.")
     smokecheck_v8()
+    if os.getenv("RUN_FULL_SMOKECHECK") == "1":
+        deepcheck_v9()
     app = Application.builder().token(TOKEN).build()
     app.bot_data["games"] = load_games()
     app.add_handler(CommandHandler("start", start))
