@@ -914,19 +914,12 @@ def industry_keyboard():
 
 
 def choice_keyboard(g):
-    rows = [[InlineKeyboardButton(f"{i+1}. {name}", callback_data=f"act:{g['stage']}:{i}")]
-            for i, (name, _) in enumerate(stage_choices(g))]
-    rows.append([InlineKeyboardButton("\U0001f4ca \u041c\u043e\u0438 \u0444\u0438\u043d\u0430\u043d\u0441\u044b", callback_data="report")])
-    # Contextual optional reading, not a compulsory sales interruption.
-    if g["stage"] in (2, 4) and g["monthly"]:
-        if g["stage"] == 2:
-            topic = "finance" if g["monthly"][-1]["profit"] < 0 else "service"
-        else:
-            topic = "team" if g["monthly"][-1]["lost"] else "marketing"
-        lookup = {"finance":"plan","service":"negotiation","team":"agents","marketing":"growth"}
-        title, url = COURSE_V8[lookup[topic]]
-        rows.append([InlineKeyboardButton("📚 По теме: " + title, url=tracked_url(url, g))])
-    return InlineKeyboardMarkup(rows)
+    """Minimal action-only keyboard: no spoilers, hints or sales interruptions."""
+    buttons = [
+        [InlineKeyboardButton(label, callback_data=f"act:{g['stage']}:{i}")]
+        for i,(label,_) in enumerate(stage_choices(g))
+    ]
+    return InlineKeyboardMarkup(buttons)
 
 
 def final_keyboard(g):
