@@ -409,13 +409,9 @@ def graphic_v8(g):
     d.text((58,188),"ДЕНЬГИ НА СЧЁТЕ",font=regular,fill="#b8c0ce")
     d.text((58,228),rub(g["cash"]),font=large,fill="#ffffff" if g["cash"]>=0 else "#ff767b")
     d.text((520,188),"ДОВЕРИЕ КЛИЕНТОВ",font=regular,fill="#b8c0ce")
-    trust=max(0,min(1,g["trust"]/95))
-    d.rounded_rectangle((522,239,880,270),radius=14,fill="#454a55")
-    if trust>0:
-        d.rounded_rectangle((522,239,522+max(27,int(358*trust)),270),radius=14,fill="#ff3157")
-    d.text((520,286),f"{g['trust']} / 95",font=regular,fill="#ffffff")
+    d.text((520,240),f"{g['trust']} / 95",font=large,fill="#ffffff")
     m=g.get("monthly",[])
-    d.text((58,355),"РЕЗУЛЬТАТ ПО МЕСЯЦАМ",font=regular,fill="#c4c9d5")
+    d.text((58,355),"ПРИБЫЛЬ ЗА КАЖДЫЙ МЕСЯЦ",font=regular,fill="#c4c9d5")
     if m:
         vals=[x["profit"] for x in m]
         scale=max(1,max(abs(x) for x in vals))
@@ -1162,7 +1158,7 @@ async def welcome(message):
         "🎮 <b>Бизнес-симулятор Альфа-Курса</b>\n\n"
         "Ты управляешь небольшим бизнесом. Здесь нужно выбирать — а потом смотреть, "
         "как решения влияют на клиентов, деньги и репутацию.\n\n"
-        "⚡ Шесть раундов и неожиданный седьмой. В конце узнаешь свой стиль управления "
+        "⚡ Шесть решений и финал твоего бизнеса. В конце узнаешь свой стиль управления "
         "и получишь персональную подборку курсов.\n\n"
         "⏱ Около 5–7 минут. Какой у тебя опыт?",
         parse_mode=ParseMode.HTML, reply_markup=intro_keyboard())
@@ -1183,7 +1179,7 @@ def report_text(g):
     if not g["monthly"]:
         return f"{sector(g)['icon']} <b>{esc(sector(g)['name'])}</b>\n{short_status(g)}\n\n\u041f\u0435\u0440\u0432\u044b\u0439 \u043c\u0435\u0441\u044f\u0446 \u043d\u0430\u0447\u043d\u0451\u0442\u0441\u044f \u043f\u043e\u0441\u043b\u0435 \u0432\u044b\u0431\u043e\u0440\u0430 \u0446\u0435\u043d\u044b."
     m = g["monthly"][-1]
-    total = sum(x["profit"] for x in g["monthly"])
+    total = sum(x["profit"] for x in g["monthly"]) - g.get("crisis_expense",0)
     return f"{sector(g)['icon']} <b>\u041e\u0442\u0447\u0451\u0442 \u043a\u043e\u043c\u043f\u0430\u043d\u0438\u0438</b>\n\n{mini_ledger(g, m)}\n\n\u041d\u0430\u043a\u043e\u043f\u043b\u0435\u043d\u043d\u0430\u044f \u043f\u0440\u0438\u0431\u044b\u043b\u044c \u0437\u0430 {len(g['monthly'])} \u043c\u0435\u0441.: <b>{rub(total)}</b>\n\u0414\u043e\u043b\u0433: {rub(g['debt'])}"
 
 
@@ -1204,7 +1200,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/newgame — запустить новую историю\n"
         "/stats — подробная экономика бизнеса\n"
         "/profile — история твоих решений\n\n"
-        "Семь решений, включая неожиданный кризис. Выбор влияет на прибыль, "
+        "Шесть решений с неожиданными событиями. Выбор влияет на прибыль, "
         "денежный резерв и доверие клиентов. В конце — твой управленческий профиль, "
         "советы по развитию и подборка курсов Альфа-Курса.",
         parse_mode=ParseMode.HTML)
@@ -1295,7 +1291,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.message.reply_text(messages[-1], parse_mode=ParseMode.HTML, reply_markup=final_keyboard(g), disable_web_page_preview=True)
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
-            if g["stage"] in (2,4,6):
+            if g["stage"] in (2,4):
                 await q.message.reply_photo(photo=graphic_v8(g), caption="📊 Как решения меняют бизнес")
             await send_scene(q.message, g)
 
@@ -1316,29 +1312,30 @@ def start_health_server():
 
 
 def smokecheck_v8():
-    """Exercise every branch of all seven decisions before accepting webhooks."""
+    """Check six decisions, all businesses, outcomes and message limits."""
     runs = 0
-    for business_key in BUSINESSES:
-        for option_seed in range(5):
-            for experience in ("new", "owner"):
-                g = create_game(0, experience, business_key)
-                g["seed"] = option_seed
-                for step in range(ROUNDS):
-                    assert g["stage"] == step, (business_key, step, g["stage"])
-                    assert scene_text(g), (business_key, step, "empty scene")
-                    options = stage_choices(g)
-                    assert options, (business_key, step, "no choices")
-                    apply_action(g, option_seed % len(options))
-                assert g["finished"] and len(g["monthly"]) == 5
-                assert len(g["history"]) == ROUNDS
-                assert len(picks_v8(g)) > 0
-                assert "Твоя бизнес-история" in final_text(g)
-                assert all(len(x)<=4096 for x in final_messages_v8(g))
+    statuses = set()
+    for industry in BUSINESSES:
+        for seed in range(10):
+            for experience in ("new","owner"):
+                g=create_game(0,experience,industry)
+                g["seed"]=seed
+                for stage in range(ROUNDS):
+                    assert g["stage"]==stage
+                    msg=scene_text(g)
+                    assert "Решение" in msg and "из 6" in msg
+                    choices=stage_choices(g)
+                    assert len(choices)>=3 and all(not info for _,info in choices)
+                    apply_action(g,seed % len(choices))
+                assert g["finished"] and len(g["history"])==6 and len(g["monthly"])==5
+                assert g["history"][3]["dimension"]=="resilience"
+                assert picks_v8(g)
+                assert all(len(x)<4096 for x in final_messages_v8(g))
                 assert graphic_v8(g).getbuffer().nbytes>3000
-                runs += 1
-    # Explicitly cover all four regular choices and the additional high-risk fifth option.
-    assert runs >= len(BUSINESSES)*10
-    LOG.info("V8 smokecheck passed: %d complete playthroughs", runs)
+                statuses.add(final_status_v9(g)[0])
+                runs+=1
+    LOG.info("MVP v9 smokecheck passed: %d full games; outcomes: %s",runs,sorted(statuses))
+
 
 
 def main():
