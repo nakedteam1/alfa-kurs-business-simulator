@@ -982,6 +982,7 @@ def apply_action(g, index):
             h = g["history"][-1]
             product_info = product(g)
             setup = product_info[4] + (RISK_CHOICES[0][2] if index >= len(sector(g)["products"]) else 0)
+            g["launch_spent"] = setup
             h["consequence"] = (
                 f"Ты выбрал «{h['choice']}». На запуск и подготовку продукта направлено {rub(setup)}. "
                 f"Это разовые вложения: они уже вычтены из денежного остатка, но не из ежемесячной прибыли. "
@@ -1031,7 +1032,7 @@ def scene(g):
     if s == 1:
         p=product(g)
         return ("Первые продажи", "Какую цену назначишь?",
-                f"Продукт «{p[0]}» готов к продаже. На его подготовку ты уже потратил {rub(g['investments'])}. "
+                f"Продукт «{p[0]}» готов к продаже. На запуск ты уже потратил {rub(g.get('launch_spent',g['investments']))}. "
                 f"Себестоимость одного заказа — {rub(g['cogs'])}. Теперь реши, сколько будут платить клиенты.")
     if s == 2:
         last=g["monthly"][-1]
