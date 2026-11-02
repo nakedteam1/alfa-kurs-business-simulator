@@ -976,6 +976,8 @@ def apply_action(g, index):
     step = g["stage"]
     if step != 3:
         _previous_apply_action(g, index)
+        if g["stage"] >= ROUNDS:
+            g["finished"] = True
         if step == 0:
             h = g["history"][-1]
             product_info = product(g)
