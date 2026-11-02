@@ -21,7 +21,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
 from dotenv import load_dotenv
 from PIL import Image, ImageDraw, ImageFont
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import BotCommand, BotCommandScopeChat, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes
@@ -473,6 +473,39 @@ def create_game(uid, experience, industry):
         "investments": 0, "last_explanation": "", "finished": False,
         "seed": random.randrange(1, 1000000000), "risk_flags": [], "crisis_impact": 0, "decision_scores": {}, "crisis_expense": 0,
     }
+
+
+# Russian grammatical forms for counted business transactions.
+UNIT_FORMS = {
+    "coffee": ("чек", "чека", "чеков"),
+    "shop": ("покупка", "покупки", "покупок"),
+    "beauty": ("визит", "визита", "визитов"),
+    "ecom": ("заказ", "заказа", "заказов"),
+    "school": ("оплата", "оплаты", "оплат"),
+    "agency": ("контракт", "контракта", "контрактов"),
+    "food": ("доставка", "доставки", "доставок"),
+    "app": ("оплата подписки", "оплаты подписки", "оплат подписки"),
+}
+SALE_QUESTION = {
+    "coffee": "Сколько будет стоить кофе с выбранным предложением?",
+    "shop": "Какую цену назначишь за одну покупку?",
+    "beauty": "Сколько будет стоить один визит?",
+    "ecom": "Какую цену назначишь за один заказ?",
+    "school": "Сколько будет стоить обучение для одного ученика?",
+    "agency": "Какую цену назначишь за один контракт?",
+    "food": "Сколько будет стоить один заказ еды?",
+    "app": "Сколько будет стоить одна подписка?",
+}
+COST_UNIT = {
+    "coffee": "чека", "shop": "покупки", "beauty": "визита", "ecom": "заказа",
+    "school": "оплаты", "agency": "контракта", "food": "доставки", "app": "подписки",
+}
+def counted_units(g, count):
+    n = abs(int(count))
+    one, few, many = UNIT_FORMS[g["business"]]
+    noun = one if n % 10 == 1 and n % 100 != 11 else (
+        few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many)
+    return f"{count} {noun}"
 
 
 def product(game):
@@ -1042,9 +1075,9 @@ def visual_v8(g):
         return f"💰 На счёте: {rub(g['cash'])} · 🤝 Доверие: {g['trust']}/95"
     last=m[-1]
     arrow = "↗" if last["profit"] >= 0 else "↘"
-    return (f"📊 <b>Результат за месяц {len(m)}</b>\n"
+    return (f"📊 <b>Результат за {len(m)}-й месяц</b>\n"
             f"{arrow} Прибыль: {rub(last['profit'])}\n"
-            f"🛒 Заказов: {last['orders']} · 💰 На счёте: {rub(g['cash'])}\n"
+            f"🛒 Продажи: {counted_units(g,last['orders'])} · 💰 На счёте: {rub(g['cash'])}\n"
             f"🤝 Доверие: {g['trust']}/95")
 
 def scene(g):
@@ -1056,15 +1089,15 @@ def scene(g):
                 f"{start}\n\nНа запуск бизнеса есть {rub(g['capital'])}. Выбери, что предложишь первым покупателям.")
     if s == 1:
         p=product(g)
-        return ("Первые продажи", "По какой цене будешь продавать один заказ?",
+        return ("Первые продажи", SALE_QUESTION[g["business"]],
                 f"Продукт «{p[0]}» готов к продаже. На запуск ты уже потратил {rub(g.get('launch_spent',g['investments']))}. "
-                f"Себестоимость одного заказа — {rub(g['cogs'])}. Теперь реши, сколько будут платить клиенты.")
+                f"Себестоимость {COST_UNIT[g['business']]} — {rub(g['cogs'])}. Теперь выбери стоимость для клиента.")
     if s == 2:
         last=g["monthly"][-1]
-        msg = (f"За первый месяц не удалось выполнить {last['lost']} заказов."
+        msg = (f"За первый месяц не удалось выполнить {counted_units(g,last['lost'])}."
                if last["lost"] else "Первые покупатели уже оставили отзывы.")
         return ("Клиенты", "Что сделаешь после первых продаж?",
-                f"Ты получил первые продажи: {last['orders']} заказов. {msg} "
+                f"Первые продажи: {counted_units(g,last['orders'])}. {msg} "
                 "Отзывы и продажи подсказывают, что бизнесу пора уделить внимание клиентам.")
     if s == 3:
         name,story,_ = event_v8(g)
