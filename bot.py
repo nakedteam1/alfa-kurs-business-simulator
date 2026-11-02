@@ -751,7 +751,7 @@ def stage_choices(game):
 def mini_ledger(g, m):
     profit_label = "\u041f\u0440\u0438\u0431\u044b\u043b\u044c" if m["profit"] >= 0 else "\u0423\u0431\u044b\u0442\u043e\u043a"
     return (f"\U0001f4b3 <b>\u0414\u0435\u043d\u044c\u0433\u0438 \u0437\u0430 \u043c\u0435\u0441\u044f\u0446 {m['month']}</b>\n"
-            f"\u041e\u043f\u043b\u0430\u0447\u0435\u043d\u043e: {m['orders']} \u0438\u0437 {m['demand']} \u043f\u043e\u0442\u0435\u043d\u0446\u0438\u0430\u043b\u044c\u043d\u044b\u0445 {esc(sector(g)['unit'])}"
+            f"Продажи: {counted_units(g,m['orders'])} из {counted_units(g,m['demand'])} потенциальных"
             + (f" \u00b7 \u0443\u043f\u0443\u0449\u0435\u043d\u043e {m['lost']}" if m['lost'] else "") + "\n"
             f"\u0412\u044b\u0440\u0443\u0447\u043a\u0430: <b>{rub(m['revenue'])}</b> ({m['orders']} \u00d7 {rub(m['price'])})\n"
             f"\u0421\u0435\u0431\u0435\u0441\u0442\u043e\u0438\u043c\u043e\u0441\u0442\u044c: \u2212{rub(m['variable'])}\n"
@@ -782,11 +782,11 @@ def consequence_of_month(g):
 
 def short_status(g):
     if not g["monthly"]:
-        return f"\u041d\u0430 \u0441\u0447\u0451\u0442\u0435: <b>{rub(g['cash'])}</b>. \u041c\u043e\u0449\u043d\u043e\u0441\u0442\u044c: \u0434\u043e {g['capacity']} {esc(sector(g)['unit'])} \u0432 \u043c\u0435\u0441\u044f\u0446."
+        return f"На счёте: <b>{rub(g['cash'])}</b>. Мощность: до {counted_units(g,g['capacity'])} в месяц."
     m = g["monthly"][-1]
     return (f"\U0001f4b0 \u041d\u0430 \u0441\u0447\u0451\u0442\u0435: <b>{rub(g['cash'])}</b> \u00b7 \u041f\u0440\u0438\u0431\u044b\u043b\u044c \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0435\u0433\u043e \u043c\u0435\u0441\u044f\u0446\u0430: <b>{rub(m['profit'])}</b>\n"
-            f"\U0001f9fe \u041c\u0430\u0440\u0436\u0430 \u0437\u0430\u043a\u0430\u0437\u0430: <b>{rub(g['price']-g['cogs'])}</b> \u00b7 \u0417\u0430\u043a\u0430\u0437\u043e\u0432: <b>{m['orders']}</b>\n"
-            f"\U0001f91d \u0414\u043e\u0432\u0435\u0440\u0438\u0435: <b>{g['trust']}/100</b> \u00b7 \u041c\u043e\u0449\u043d\u043e\u0441\u0442\u044c: <b>{g['capacity']}</b>/\u043c\u0435\u0441"
+            f"🧾 Маржа одной продажи: <b>{rub(g['price']-g['cogs'])}</b> · Продажи: <b>{counted_units(g,m['orders'])}</b>\n"
+            f"🤝 Доверие: <b>{g['trust']}/95</b> \u00b7 \u041c\u043e\u0449\u043d\u043e\u0441\u0442\u044c: <b>{g['capacity']}</b>/\u043c\u0435\u0441"
             + (f" \u00b7 \u0414\u043e\u043b\u0433: <b>{rub(g['debt'])}</b>" if g["debt"] else ""))
 
 
@@ -1095,7 +1095,7 @@ def scene(g):
                 f"Себестоимость {COST_UNIT[g['business']]} — {rub(g['cogs'])}. Теперь выбери стоимость для клиента.")
     if s == 2:
         last=g["monthly"][-1]
-        msg = (f"За первый месяц не удалось выполнить {counted_units(g,last['lost'])}."
+        msg = (f"Часть спроса осталась без продаж: {counted_units(g,last['lost'])}."
                if last["lost"] else "Первые покупатели уже оставили отзывы.")
         return ("Клиенты", "Что сделаешь после первых продаж?",
                 f"Первые продажи: {counted_units(g,last['orders'])}. {msg} "
