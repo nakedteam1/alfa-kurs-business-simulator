@@ -15,6 +15,8 @@ import random
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from collections import Counter
+import csv
 from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
 from dotenv import load_dotenv
@@ -1166,6 +1168,89 @@ async def send_scene(message, g):
     await message.reply_text(scene_text(g), parse_mode=ParseMode.HTML, reply_markup=choice_keyboard(g), disable_web_page_preview=True)
 
 
+# ── Private Telegram admin dashboard (allow-list by user ID) ──
+def is_admin(uid):
+    ids = {x.strip() for x in os.getenv("ADMIN_TELEGRAM_IDS", "").split(",") if x.strip()}
+    return str(uid) in ids
+
+def admin_keyboard():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("📊 Общая статистика", callback_data="adm:summary")],
+        [InlineKeyboardButton("🏪 Бизнесы", callback_data="adm:business")],
+        [InlineKeyboardButton("🎯 Ответы игроков", callback_data="adm:choices")],
+        [InlineKeyboardButton("🏁 Итоги прохождений", callback_data="adm:results")],
+        [InlineKeyboardButton("📥 Экспорт CSV", callback_data="adm:export")],
+        [InlineKeyboardButton("🔄 Обновить", callback_data="adm:home")],
+    ])
+
+def admin_dashboard(games, page="summary"):
+    games = [g for g in games.values() if g.get("version")==VERSION]
+    finished = [g for g in games if g.get("finished")]
+    active = [g for g in games if not g.get("finished")]
+    if page in ("home","summary"):
+        stages=Counter(g["stage"]+1 for g in active)
+        stages_label=", ".join(f"Шаг {k}: {v}" for k,v in sorted(stages.items())) or "—"
+        return (
+            "🔐 <b>Админка · Альфа-Курс</b>\n\n"
+            f"👥 Игроков в текущей базе: <b>{len(games)}</b>\n"
+            f"✅ Завершили: <b>{len(finished)}</b>\n"
+            f"⏳ В процессе: <b>{len(active)}</b>\n"
+            f"📈 Доля завершивших: <b>{len(finished)/len(games)*100:.1f}%</b>\n" if games else
+            "🔐 <b>Админка · Альфа-Курс</b>\n\nПока нет сохранённых партий."
+        ) + (f"\nАктивные по этапам: {stages_label}" if games else "") + (
+            "\n\n<i>Учтены только последние сохранённые партии, не вся история использования.</i>"
+        )
+    if page=="business":
+        counts=Counter(g.get("business","?") for g in games)
+        rows=[f"• {esc(BUSINESSES.get(k,{}).get('name',k))}: {n}" for k,n in counts.most_common()]
+        return "🏪 <b>Выбор бизнеса</b>\n\n"+("\n".join(rows) or "Пока нет данных.")
+    if page=="results":
+        statuses=Counter(final_status_v9(g)[0] for g in finished)
+        rows=[f"• {esc(k)}: {v}" for k,v in statuses.most_common()]
+        return "🏁 <b>Результаты завершённых игр</b>\n\n"+("\n".join(rows) or "Нет завершённых прохождений.")
+    if page=="choices":
+        blocks=[]
+        for stage in range(1,ROUNDS+1):
+            choices=Counter(h.get("choice","?") for g in games for h in g.get("history",[]) if h.get("stage")==stage)
+            parts=[f"• {esc(k[:55])}: {n}" for k,n in choices.most_common(5)]
+            blocks.append(f"<b>Решение {stage}</b>\n"+("\n".join(parts) if parts else "Нет ответов"))
+        return "🎯 <b>Популярные решения</b>\n\n"+"\n\n".join(blocks)
+    return "Админка"
+
+def admin_csv(games):
+    output=io.StringIO()
+    writer=csv.writer(output)
+    writer.writerow(["user_id","business","experience","stage","finished","outcome","cash_rub",
+                     "debt_rub","trust","profit_rub","choices"])
+    for uid,g in sorted(games.items(),key=lambda x:str(x[0])):
+        if g.get("version")!=VERSION: continue
+        outcome=final_status_v9(g)[0] if g.get("finished") else ""
+        profit=sum(m.get("profit",0) for m in g.get("monthly",[]))-g.get("crisis_expense",0)
+        steps=" | ".join(h.get("choice","") for h in g.get("history",[]))
+        writer.writerow([uid,g.get("business"),g.get("experience"),g.get("stage"),
+                         g.get("finished"),outcome,g.get("cash"),g.get("debt"),
+                         g.get("trust"),profit,steps])
+    data=io.BytesIO(("\ufeff"+output.getvalue()).encode("utf-8"))
+    data.name="alfa_simulator_admin.csv"
+    data.seek(0)
+    return data
+
+async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.effective_message.reply_text(
+        f"Твой Telegram ID: <code>{update.effective_user.id}</code>\n"
+        "Чтобы получить доступ к админке, добавь этот ID в ADMIN_TELEGRAM_IDS на Render.",
+        parse_mode=ParseMode.HTML)
+
+async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        return await update.effective_message.reply_text(
+            "🔒 Доступ к админке закрыт. Узнать свой Telegram ID: /myid")
+    await update.effective_message.reply_text(
+        admin_dashboard(context.application.bot_data["games"]),
+        parse_mode=ParseMode.HTML,
+        reply_markup=admin_keyboard(),
+    )
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     games = context.application.bot_data["games"]
     existing = games.get(update.effective_user.id)
@@ -1247,6 +1332,16 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     games = context.application.bot_data["games"]
     uid = q.from_user.id
     g = games.get(uid)
+    if data.startswith("adm:"):
+        if not is_admin(uid):
+            return await q.message.reply_text("🔒 Нет доступа к админке.")
+        page = data.split(":",1)[1]
+        if page=="export":
+            await q.message.reply_document(document=admin_csv(games), caption="CSV по текущим сохранённым партиям.")
+        else:
+            await q.message.reply_text(admin_dashboard(games,page), parse_mode=ParseMode.HTML,
+                                       reply_markup=admin_keyboard())
+        return
     if data == "reset":
         await welcome(q.message)
     elif data.startswith("mode:"):
@@ -1407,6 +1502,8 @@ def main():
     app.add_handler(CommandHandler("stats", stats_command))
     app.add_handler(CommandHandler("profile", profile_command))
     app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(CommandHandler("myid", myid_command))
+    app.add_handler(CommandHandler("admin", admin_command))
     app.add_handler(CallbackQueryHandler(callbacks))
     LOG.info("Starting Alfa Kurs Simulator v%d", VERSION)
     webhook_path = "telegram"
