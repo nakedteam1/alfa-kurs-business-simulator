@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Business Simulator Alfa-Kurs, v8. Python 3.9+.
+"""Business Simulator Alfa-Kurs, v9 MVP. Python 3.9+.
 
 Transparent toy economics, not a financial forecast. No hidden AI dependency.
 """
@@ -30,9 +30,9 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 LOG = logging.getLogger("alfa-simulator")
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN")
-SAVE = Path(os.getenv("GAME_STATE_PATH", str(Path(__file__).with_name("simulator_v8_games.json"))))
-VERSION = 8
-ROUNDS = 7
+SAVE = Path(os.getenv("GAME_STATE_PATH", str(Path(__file__).with_name("simulator_v9_games.json"))))
+VERSION = 9
+ROUNDS = 6
 PROMO = "Симулятор"
 CATALOG = "https://kurs.alfabank.ru/courses/"
 PLUS = "https://kurs.alfabank.ru/subscriptions/subscription/"
@@ -955,6 +955,174 @@ def scene_text(g):
             + visual_v8(g) + f"\n💰 Резерв: {rub(g['cash'])} · 🤝 Доверие: {g['trust']}/95\n"
             + "📊 Цифры подробнее: /stats")
 
+
+
+# ---------- MVP v9: six clear decisions, one unannounced mid-game crisis ----------
+_previous_apply_action = apply_action
+
+def stage_choices(g):
+    step = g["stage"]
+    if step == 0:
+        return [(x[0], "") for x in sector(g)["products"]] + [(RISK_CHOICES[0][0], "")]
+    if step == 1:
+        return [(x[0], "") for x in PRICE_CHOICES] + [(RISK_CHOICES[1][0], "")]
+    if step == 2:
+        return [(x[0], "") for x in FEEDBACK_CHOICES] + [(RISK_CHOICES[2][0], "")]
+    if step == 3:
+        return [(x[0], "") for x in event_v8(g)[2]]
+    if step == 4:
+        return [(x[0], "") for x in CAPACITY_CHOICES] + [(RISK_CHOICES[4][0], "")]
+    if step == 5:
+        return [(x[0], "") for x in FINAL_CHOICES] + [(RISK_CHOICES[5][0], "")]
+    return []
+
+def apply_action(g, index):
+    step = g["stage"]
+    if step != 3:
+        _previous_apply_action(g, index)
+        if step == 0:
+            h = g["history"][-1]
+            product_info = product(g)
+            setup = product_info[4] + (RISK_CHOICES[0][2] if index >= len(sector(g)["products"]) else 0)
+            h["consequence"] = (
+                f"Ты выбрал «{h['choice']}». На запуск и подготовку продукта направлено {rub(setup)}. "
+                f"Это разовые вложения: они уже вычтены из денежного остатка, но не из ежемесячной прибыли. "
+                f"Себестоимость одного заказа — {rub(g['cogs'])}; она будет учитываться только при продаже. "
+                + ("Запуск нескольких продуктов сразу увеличил расходы и риск." if index >= len(sector(g)["products"]) else
+                   "Следующий шаг — установить цену и увидеть результат первых продаж.")
+            )
+            h["learning"] = "Вложения в запуск, себестоимость заказа и ежемесячные расходы — три разные статьи."
+        return
+    event_name, event_intro, variants = event_v8(g)
+    label, delta, trust_delta, topic, flag, outcome = variants[index]
+    g["_choice_index"] = index
+    g["_risky_turn"] = flag in ("impulsive","avoid")
+    g["cash"] += delta
+    g["crisis_impact"] = delta
+    g["crisis_expense"] = max(0,-delta)
+    g["trust"] = max(15,min(95,g["trust"]+trust_delta))
+    if flag in ("impulsive","avoid"):
+        g.setdefault("risk_flags",[]).append(flag)
+    add_history(g,label,outcome,topic,-delta)
+    g["history"][-1]["dimension"] = "resilience"
+    g["history"][-1]["trait"] = flag
+    g["history"][-1]["learning"] = (
+        "Под давлением особенно важно оценивать последствия для денег и отношений с клиентами."
+    )
+    g["stage"] += 1
+    settle_month(g)  # Third month, after the crisis. Direct crisis payment is booked separately.
+
+def visual_v8(g):
+    m=g.get("monthly",[])
+    if not m:
+        return f"💰 На счёте: {rub(g['cash'])} · 🤝 Доверие: {g['trust']}/95"
+    last=m[-1]
+    arrow = "↗" if last["profit"] >= 0 else "↘"
+    return (f"📊 <b>Результат за месяц {len(m)}</b>\n"
+            f"{arrow} Прибыль: {rub(last['profit'])}\n"
+            f"🛒 Заказов: {last['orders']} · 💰 На счёте: {rub(g['cash'])}\n"
+            f"🤝 Доверие: {g['trust']}/95")
+
+def scene(g):
+    s=g["stage"]
+    b=sector(g)
+    if s == 0:
+        start = b["story"] if g["experience"]=="new" else b["owner"]
+        return ("Старт", "Какой продукт сделаешь главным?",
+                f"{start}\n\nНа запуск бизнеса есть {rub(g['capital'])}. Выбери, что предложишь первым покупателям.")
+    if s == 1:
+        p=product(g)
+        return ("Первые продажи", "Какую цену назначишь?",
+                f"Продукт «{p[0]}» готов к продаже. На его подготовку ты уже потратил {rub(g['investments'])}. "
+                f"Себестоимость одного заказа — {rub(g['cogs'])}. Теперь реши, сколько будут платить клиенты.")
+    if s == 2:
+        last=g["monthly"][-1]
+        msg = (f"За первый месяц не удалось выполнить {last['lost']} заказов."
+               if last["lost"] else "Первые покупатели уже оставили отзывы.")
+        return ("Клиенты", "Как поступишь с обратной связью?",
+                f"Ты получил первые продажи: {last['orders']} заказов. {msg} "
+                "Можно улучшить сервис, вернуть клиентов или привлечь новых.")
+    if s == 3:
+        name,story,_ = event_v8(g)
+        return ("Неожиданная ситуация", "Что будешь делать?", story)
+    if s == 4:
+        last=g["monthly"][-1]
+        issue=("команда не успела выполнить все заказы" if last["lost"] else
+               "заказов стало достаточно, чтобы задуматься о следующем шаге")
+        return ("Команда", "Как организуешь работу дальше?",
+                f"Прошло несколько месяцев: {issue}. Реши, как изменить процессы.")
+    if s == 5:
+        last=g["monthly"][-1]
+        return ("Решающий шаг", "Куда направишь силы?",
+                f"Сейчас на счёте {rub(g['cash'])}. Последний месяц принёс {rub(last['profit'])}. "
+                "Осталось одно управленческое решение перед итогом.")
+    raise ValueError("Игра уже завершена")
+
+def scene_text(g):
+    label,title,body=scene(g)
+    return (f"{sector(g)['icon']} <b>Решение {g['stage']+1} из 6 · {esc(label)}</b>\n\n"
+            f"{esc(body)}\n\n<b>{esc(title)}</b>\n\n"
+            f"{visual_v8(g)}\n\nВыбирай действие кнопкой ниже.")
+
+def final_status_v9(g):
+    total=sum(x["profit"] for x in g["monthly"])-g.get("crisis_expense",0)
+    available=g["cash"]-g["debt"]
+    if g["cash"] <= 0 or available < -g["capital"]*.15:
+        return ("🔴 Бизнес закрылся",
+                "У тебя не получилось удержать бизнес на плаву. Это игра — можно попробовать другую стратегию.",
+                ["Вернись к наиболее затратным решениям и проверь, какие из них не окупились.",
+                 "Сделай финансовый резерв до масштабирования.",
+                 "В новом прохождении проверь спрос и маржу, прежде чем тратить большой бюджет."])
+    if total < 0 or available < g["capital"]*.35 or g["trust"]<35:
+        return ("🟠 Бизнес на грани",
+                "Ты молодец: бизнес ещё жив, но у него мало запаса на следующий сложный месяц.",
+                ["Найди самое убыточное решение и пересчитай его последствия.",
+                 "Не увеличивай расходы, пока не улучшится экономика заказа.",
+                 "Укрепи клиентский опыт и сохрани деньги на непредвиденное."])
+    return ("🟢 Бизнес устоял",
+            "Отлично! Ты провёл бизнес через несколько сложных решений и сохранил основу для развития.",
+            ["Сохрани финансовый запас и не путай деньги на счёте с прибылью.",
+             "Найди один проверенный способ роста и масштабируй постепенно.",
+             "Следи за качеством сервиса и спросом после каждого изменения."])
+
+def final_messages_v8(g):
+    name,lead,actions=final_status_v9(g)
+    style,strong,improve,_=profile_v8(g)
+    total=sum(x["profit"] for x in g["monthly"])-g.get("crisis_expense",0)
+    overview = ("🏁 <b>Твоя бизнес-история: финал</b>\n\n"
+                f"<b>{name}</b>\n{esc(lead)}\n\n"
+                f"💰 На счёте: {rub(g['cash'])}\n"
+                f"💳 Обязательства: {rub(g['debt'])}\n"
+                f"📈 Прибыль за 5 месяцев (включая кризис): {rub(total)}\n"
+                f"🤝 Доверие: {g['trust']}/95\n\n"
+                "<b>Следующие шаги</b>\n"
+                + "\n".join(f"{i+1}. {esc(v)}" for i,v in enumerate(actions)))
+    profile = (f"🧭 <b>Твой стиль: {esc(style)}</b>\n"
+               f"✅ {esc(strong)}\n🎯 {esc(improve)}")
+    for h in g["history"]:
+        profile += (f"\n\n<b>Решение {h['stage']}: {esc(h['choice'])}</b>\n"
+                    f"{esc(h['consequence'])}\n💡 {esc(h.get('learning',''))}")
+    # The game result is sent in separate messages to prevent Telegram's length limit.
+    sections=[overview]
+    if len(profile)<=3800:
+        sections.append(profile)
+    else:
+        intro=profile.split("\n\n<b>Решение 1:")[0]
+        sections.append(intro)
+        for h in g["history"]:
+            sections.append(f"<b>Решение {h['stage']}: {esc(h['choice'])}</b>\n"
+                            f"{esc(h['consequence'])}\n💡 {esc(h.get('learning',''))}")
+    material=["📚 <b>Что изучить дальше</b>"]
+    for key in picks_v8(g):
+        n,url=COURSE_V8[key]
+        material.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(n)}</a>")
+    material.extend([f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курс+ — 100+ курсов и подкастов</a>",
+                     f"🎁 Промокод <code>{PROMO}</code> уже добавлен в ссылки."])
+    sections.append("\n".join(material))
+    return sections
+
+def final_text(g):
+    return "\n\n".join(final_messages_v8(g))
 
 def load_games():
     try:
