@@ -1334,24 +1334,25 @@ def apply_action(g,index):
         industry_model.reconcile(g)
 
 def final_messages_v8(g):
-    if g["business"]!="coffee":
-        return _generic_final_messages(g)
+    """Short ending for all eight stories; detail remains in /stats and /profile."""
     title,lead,actions=final_status_v9(g)
     total=sum(m["profit"] for m in g["monthly"])-g.get("crisis_expense",0)
     style,strong,improve,_=profile_v8(g)
+    fmt=coffee_model.fmt if g["business"]=="coffee" else industry_model.money
+    name=sector(g)["name"]
     intro=(
-        "🏁 <b>Кофейня. Финал истории</b>\n\n"
+        f"🏁 <b>{esc(name)}. Финал истории</b>\n\n"
         f"<b>{esc(title)}</b>\n{esc(lead)}\n\n"
-        f"💰 На счёте: {coffee_model.fmt(g['cash'])}\n"
-        f"📈 Результат 5 месяцев с учётом кризиса: {coffee_model.fmt(total)}\n"
+        f"💰 На счёте: {fmt(g['cash'])}\n"
+        f"📈 Результат пяти месяцев с учётом разовых потерь: {fmt(total)}\n"
         f"🧭 Ваш стиль: {esc(style)}\n\n"
         f"🎯 {esc(actions[0])}\n\n"
-        "Все расходы по статьям — в /stats. Ваши решения — в /profile."
+        "Расходы по статьям — в /stats. Ваши решения — в /profile."
     )
     course_lines=["📚 <b>Что поможет в реальном бизнесе</b>"]
     for key in picks_v8(g)[:2]:
-        name,url=COURSE_V8[key]
-        course_lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(name)}</a>")
+        course_name,url=COURSE_V8[key]
+        course_lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(course_name)}</a>")
     course_lines.extend([
         f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курс+ — 100+ курсов и подкастов</a>",
         f"🎁 <b>Скидка 20% на весь платный контент Альфа-Курса</b> "
