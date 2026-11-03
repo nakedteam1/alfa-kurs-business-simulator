@@ -246,7 +246,7 @@ def apply(g,index):
             g["cash"]-=crisis_cost
             g["crisis_expense"]+=crisis_cost
         g["trust"]=max(15,min(95,g["trust"]))
-        record(g,label,f"{note}\\n{item_lines(expense)}\\nИтого {fmt(sum(v for _,v in expense))}.",
+        record(g,label,f"{note}\n{item_lines(expense)}\nИтого {fmt(sum(v for _,v in expense))}.",
                "Разовые потери и вложения в оборудование учитываются отдельно от обычных расходов.",
                "resilience",index==2)
         operating_month(g)
