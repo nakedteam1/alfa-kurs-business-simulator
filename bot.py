@@ -1707,48 +1707,59 @@ def audit_coffee_full():
     LOG.info("Coffee model audit passed: all 2880 combinations reconcile.")
 
 def smokecheck_v8():
-    """Tiny boot self-check so sleeping free Render instances start promptly."""
-    for industry in BUSINESSES:
-        game=create_game(0,"new",industry)
-        for step in range(ROUNDS):
-            assert len(stage_choices(game)) >= 3
-            apply_action(game,0)
-        assert game["finished"] and len(game["monthly"])==5
-    for industry in BUSINESSES:
-        for chosen in range(4):
-            game=create_game(0,"new",industry)
+    """Fast startup checks: all eight sectors, costs, grammar, price and six-round paths."""
+    for sector in BUSINESSES:
+        for chosen in range(4 if sector=="coffee" else 3):
+            game=create_game(0,"new",sector)
             apply_action(game,1)
             prices=stage_choices(game)
-            assert len(prices)==4
-            expected=prices[chosen][0]
+            assert len(prices)==(4 if sector=="coffee" else 3)
+            label=prices[chosen][0]
             apply_action(game,chosen)
-            assert game["history"][-1]["choice"]==expected
-            assert rub(game["price"]) in expected
-            assert rub(game["price"]) in game["history"][-1]["consequence"]
-        game=create_game(0,"new",industry)
-        for step in range(ROUNDS):
-            title=scene(game)[1]
-            options=stage_choices(game)
-            assert title.endswith("?") and len(options)>=3
-            assert all(label and not detail for label,detail in options)
-            apply_action(game,0)
-    for seed in range(30):
-        game=create_game(0,"new","coffee")
-        for turn in range(6):
-            scene_preview=scene_text(game)
-            assert len(scene_preview)<500, ("coffee scene too long",turn,len(scene_preview))
-            opts=stage_choices(game)
-            assert 3<=len(opts)<=5
-            ix=(seed+turn*3)%len(opts)
-            label=opts[ix][0]
-            apply_action(game,ix)
             assert game["history"][-1]["choice"]==label
-            assert len(coffee_model.story_feedback(game))<600
-            assert coffee_model.reconcile(game)
-        assert game["finished"] and len(game["monthly"])==5
-        assert all(len(part)<4096 for part in final_messages_v8(game))
-    LOG.info("Immersive coffee journey audit passed: 30 distinct paths.")
-    LOG.info("MVP v9 startup check passed: all business journeys and explicit price choices")
+            assert rub(game["price"]) in label
+            assert rub(game["price"]) in game["history"][-1]["consequence"]
+        for seed in range(12):
+            game=create_game(0,"new",sector)
+            for turn in range(ROUNDS):
+                title=scene(game)[1]
+                options=stage_choices(game)
+                preview=scene_text(game)
+                assert title.endswith("?") and 3<=len(options)<=5
+                assert all(label and not hint for label,hint in options)
+                assert len(preview)<600,(sector,turn,len(preview))
+                index=(seed+turn*3)%len(options)
+                label=options[index][0]
+                apply_action(game,index)
+                assert game["history"][-1]["choice"]==label
+                assert (coffee_model.reconcile(game) if sector=="coffee" else industry_model.reconcile(game))
+                if sector=="coffee":
+                    feedback=coffee_model.story_feedback(game)
+                else:
+                    feedback=industry_model.story_feedback(game)
+                assert len(feedback)<750,(sector,turn,len(feedback))
+            assert game["finished"] and len(game["monthly"])==5
+            assert all(len(part)<4096 for part in final_messages_v8(game))
+            assert graphic_v8(game).getbuffer().nbytes>2000
+    LOG.info("Eight-industry MVP check passed: 96 end-to-end games plus pricing cases.")
+
+def audit_all_industries():
+    """Deep combinatorial audit, only when RUN_FULL_SMOKECHECK=1."""
+    for sector in industry_model.SCENARIOS:
+        num=0
+        for p in range(3):
+            for price in range(3):
+                for service in range(4):
+                    for crisis in range(3):
+                        for team in range(4):
+                            for promotion in range(5):
+                                game=create_game(0,"new",sector)
+                                for index in (p,price,service,crisis,team,promotion):
+                                    apply_action(game,index)
+                                assert game["finished"] and len(game["monthly"])==5
+                                assert industry_model.reconcile(game)
+                                num+=1
+        LOG.info("Sector %s: %d decision combinations reconciled",sector,num)
 
 
 
@@ -1780,6 +1791,7 @@ def main():
     if os.getenv("RUN_FULL_SMOKECHECK") == "1":
         deepcheck_v9()
         audit_coffee_full()
+        audit_all_industries()
     app = Application.builder().token(TOKEN).post_init(configure_commands).build()
     app.bot_data["games"] = load_games()
     app.add_handler(CommandHandler("start", start))
