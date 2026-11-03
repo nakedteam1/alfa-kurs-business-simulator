@@ -130,7 +130,7 @@ def apply_effect(g,action):
     elif kind in ("promo","once"):
         if amount:
             g["industry_month_costs"].append([action["label"],amount])
-    elif kind!="none":
+    elif kind not in ("none","capacity"):
         raise ValueError(f"Unknown cost kind: {kind}")
     g["capacity"]=max(1,g["capacity"]+int(action.get("capacity",0)))
     g["trust"]=max(15,min(95,g["trust"]+int(action.get("trust",0))))
