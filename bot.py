@@ -1078,44 +1078,25 @@ SCENARIO_DETAIL = {
 }
 
 def stage_choices(g):
-    """Each button must directly answer the on-screen question, with exact action."""
-    step = g["stage"]
-    if step == 0:
-        return [(x[0], "") for x in sector(g)["products"]] + [("Запустить три продукта сразу", "")]
-    if step == 1:
-        base = g["price"]
-        price = lambda multiplier: max(10, int(round(base * multiplier / 10)) * 10)
-        below_cost = max(10, int(g["cogs"] * .83))
-        return [
-            (f"Поставить цену {rub(price(.90))}", ""),
-            (f"Поставить цену {rub(price(1.00))}", ""),
-            (f"Поставить цену {rub(price(1.17))}", ""),
-            (f"Поставить цену {rub(below_cost)}", ""),
+    """Every choice is a specific action matching the question and industry."""
+    step=g["stage"]
+    detail=SCENARIO_DETAIL[g["business"]]
+    if step==0:
+        return [(p[0],"") for p in sector(g)["products"]]+[("Вывести все три продукта одновременно","")]
+    if step==1:
+        base=g["price"]
+        price=lambda m:max(10,int(round(base*m/10))*10)
+        return [(f"Продавать за {rub(price(m))}","") for m in (.90,1.00,1.17)] + [
+            (f"Продавать за {rub(max(10,int(g['cogs']*.83)))}","")
         ]
-    if step == 2:
-        return [
-            ("Исправить проблемы с сервисом", ""),
-            ("Запустить программу лояльности", ""),
-            ("Дать скидку новым клиентам", ""),
-            ("Не отвечать на жалобы", ""),
-        ]
-    if step == 3:
-        return [(choice[0], "") for choice in event_v8(g)[2]]
-    if step == 4:
-        return [
-            ("Нанять сотрудников", ""),
-            ("Автоматизировать процессы", ""),
-            ("Сократить постоянные расходы", ""),
-            ("Сократить сотрудников", ""),
-        ]
-    if step == 5:
-        return [
-            ("Увеличить рекламный бюджет", ""),
-            ("Снизить себестоимость заказов", ""),
-            ("Взять кредит на развитие", ""),
-            ("Сохранить текущий темп", ""),
-            ("Взять кредит и резко нарастить рекламу", ""),
-        ]
+    if step==2:
+        return [(detail[key],"") for key in ("service","loyalty","discount","ignore")]
+    if step==3:
+        return [(x[0],"") for x in event_v8(g)[2]]
+    if step==4:
+        return [(detail[key],"") for key in ("hire","automate","lean","fire")]
+    if step==5:
+        return [(detail[key],"") for key in ("growth","margin","loan","steady","risky")]
     return []
 
 def apply_action(g, index):
@@ -1174,39 +1155,46 @@ def visual_v8(g):
             f"🤝 Доверие: {g['trust']}/95")
 
 def scene(g):
-    s=g["stage"]
+    step=g["stage"]
     b=sector(g)
-    if s == 0:
-        start = b["story"] if g["experience"]=="new" else b["owner"]
-        return ("Старт", "С какого продукта начнёте продажи?",
-                f"{start}\n\nНа запуск бизнеса есть {rub(g['capital'])}. Выберите, что предложите первым покупателям.")
-    if s == 1:
+    detail=SCENARIO_DETAIL[g["business"]]
+    if step==0:
+        intro=b["story"] if g["experience"]=="new" else b["owner"]
+        items="; ".join(x[0] for x in b["products"])
+        return ("Запуск","С какого предложения начнёте продажи?",
+                f"{intro}\n\nВ бюджете на запуск {rub(g['capital'])}. "
+                f"На выбор есть три предложения: {items}. Какое запустите первым?")
+    if step==1:
         p=product(g)
-        return ("Первые продажи", SALE_QUESTION[g["business"]],
-                f"Продукт «{p[0]}» готов к продаже. На запуск вы уже потратили {rub(g.get('launch_spent',g['investments']))}. "
-                f"Себестоимость {COST_UNIT[g['business']]} — {rub(g['cogs'])}. Теперь выберите цену для клиента.")
-    if s == 2:
+        return ("Первые продажи",SALE_QUESTION[g["business"]],
+                f"Вы подготовили «{p[0]}». Подготовка обошлась в {rub(g.get('launch_spent',g['investments']))} — "
+                "эта сумма уже списана со счёта. "
+                f"Себестоимость {COST_UNIT[g['business']]} — {rub(g['cogs'])}. "
+                "Теперь нужно назначить цену, по которой клиенты будут покупать продукт.")
+    if step==2:
+        m=g["monthly"][-1]
+        return ("Обратная связь","Как поступите с этой проблемой?",
+                f"Первый месяц принёс {counted_units(g,m['orders'])}. "
+                f"Покупатель написал: «{b['mixed']}»\n\n"
+                f"{detail['problem']}")
+    if step==3:
+        name,story,_=event_v8(g)
+        return ("Непредвиденный случай",name+" — какое решение примете?",story)
+    if step==4:
+        m=g["monthly"][-1]
+        lost=(f"В прошлом месяце не удалось выполнить {counted_units(g,m['lost'])}. "
+              if m["lost"] else "")
+        return ("Работа команды","Как измените работу команды в следующем месяце?",
+                f"{lost}{detail['team']} "
+                f"Сейчас на счёте {rub(g['cash'])}, постоянные расходы — {rub(g['fixed'])} в месяц.")
+    if step==5:
         last=g["monthly"][-1]
-        msg = (f"Часть спроса осталась без продаж: {counted_units(g,last['lost'])}."
-               if last["lost"] else "Первые покупатели уже оставили отзывы.")
-        return ("Клиенты", "Что сделаете после первых продаж?",
-                f"Первые продажи: {counted_units(g,last['orders'])}. {msg} "
-                "Отзывы и продажи подсказывают, что бизнесу пора уделить внимание клиентам.")
-    if s == 3:
-        name,story,_ = event_v8(g)
-        return ("Неожиданная ситуация", "Что будете делать?", story)
-    if s == 4:
-        last=g["monthly"][-1]
-        issue=("команда не успела выполнить все заказы" if last["lost"] else
-               "заказов стало достаточно, чтобы задуматься о следующем шаге")
-        return ("Команда", "Что измените в работе команды?",
-                f"Прошло несколько месяцев: {issue}. Выберите, как изменить процессы.")
-    if s == 5:
-        last=g["monthly"][-1]
-        return ("Решающий шаг", "Какую стратегию выберете на следующий месяц?",
-                f"Сейчас на счёте {rub(g['cash'])}. Последний месяц принёс {rub(last['profit'])}. "
-                "Осталось одно управленческое решение перед итогом.")
-    raise ValueError("Игра уже завершена")
+        return ("Последний месяц","На что направите деньги перед финалом?",
+                f"После четырёх месяцев работы на счёте {rub(g['cash'])}. "
+                f"За последний месяц прибыль составила {rub(last['profit'])}. "
+                "Выберите одно действие на заключительный месяц.")
+    raise ValueError("Игра завершена")
+
 
 def scene_text(g):
     label,title,body=scene(g)
