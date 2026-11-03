@@ -1110,7 +1110,7 @@ def stage_choices(g):
     step=g["stage"]
     detail=SCENARIO_DETAIL[g["business"]]
     if step==0:
-        return [(p[0],"") for p in sector(g)["products"]]+[("Вывести все три продукта одновременно","")]
+        return [(p[0],"") for p in sector(g)["products"]]
     if step==1:
         base=g["price"]
         price=lambda m:max(10,int(round(base*m/10))*10)
@@ -1202,8 +1202,8 @@ def scene(g):
     if step==2:
         m=g["monthly"][-1]
         return ("Обратная связь","Как поступите с этой проблемой?",
-                f"Первый месяц принёс {counted_units(g,m['orders'])}. "
-                f"Покупатель написал: «{b['mixed']}»\n\n"
+                f"За первый месяц было {counted_units(g,m['orders'])}. "
+                f"В отзыве написали: «{b['mixed']}»\n\n"
                 f"{detail['problem']}")
     if step==3:
         name,story,_=event_v8(g)
@@ -1217,10 +1217,10 @@ def scene(g):
                 f"Сейчас на счёте {rub(g['cash'])}, постоянные расходы — {rub(g['fixed'])} в месяц.")
     if step==5:
         last=g["monthly"][-1]
-        return ("Последний месяц","На что направите деньги перед финалом?",
+        return ("План на месяц","Как распорядитесь бюджетом в следующем месяце?",
                 f"После четырёх месяцев работы на счёте {rub(g['cash'])}. "
                 f"За последний месяц прибыль составила {rub(last['profit'])}. "
-                "Выберите одно действие на заключительный месяц.")
+                "Выберите одно действие. Его последствия повлияют на результаты следующего месяца.")
     raise ValueError("Игра завершена")
 
 
