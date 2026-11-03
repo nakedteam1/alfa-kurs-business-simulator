@@ -29,6 +29,7 @@ def init(g):
               "coffee_month_costs":[],"coffee_capex":0,"coffee_running_costs":list(FIXED),
               "coffee_next_price_adjustment":0,"coffee_last_extra":[],"coffee_promo_rate":0.0,
               "coffee_current_product":None,"coffee_month_count":0,"coffee_trust_modifier":0,
+              "coffee_story_version":2,"coffee_choices":[],
               "coffee_cash_open":INITIAL_CASH,"coffee_month1_checked":False,"coffee_loyalty_multiplier":1.0,"coffee_loyalty_monthly_cost":0,
               "coffee_month_risks":[],"monthly":[],"history":[],"stage":0,"finished":False,
               "trust":56,"price":0,"cogs":0,"product":-1,"debt":0,
@@ -93,17 +94,28 @@ def scene(g):
                 "а молоко и продукты для завтраков начинают портиться.")
     if stage == 4:
         m = g["monthly"][-1]
+        previous = g.get("coffee_choices",[])
+        after_crisis = ("После вынужденного выходного кофейня снова открылась."
+                        if len(previous)>3 and previous[3]==2 else
+                        "После поломки кофейня вернулась к обычной работе.")
         if m["lost"] > 0:
-            trigger = f"За прошлый месяц вы не успели обслужить {m['lost']} гостей."
+            trigger = f"Но за месяц вы не успели обслужить {m['lost']} гостей."
         else:
-            trigger = "Посетителей становится больше, и утром бариста едва справляется."
+            trigger = "Утром посетителей становится больше, и бариста едва справляется."
         return ("Пятница, час пик", "Как перестроите смены?",
-                f"{trigger} Владелец соседней точки предлагает помощь с графиком.")
+                f"{after_crisis} {trigger}")
     if stage == 5:
-        m = g["monthly"][-1]
+        previous = g.get("coffee_choices",[])
+        last = previous[4] if len(previous)>4 else 0
+        team_note = [
+            "Новый бариста уже в команде.",
+            "Гости привыкли заказывать заранее.",
+            "Точка теперь закрывается раньше.",
+            "После сокращения смены очередь иногда возвращается.",
+        ][last]
         return ("Последний месяц", "Как будете привлекать гостей?",
-                "Через дорогу открылась новая кофейня. На окне — яркий плакат «Скидка новичкам». "
-                f"У вас на счёте {fmt(g['cash'])}. До финала месяц.")
+                f"{team_note} Через дорогу открылся конкурент с яркой вывеской. "
+                f"На вашем счёте {fmt(g['cash'])}.")
     raise ValueError("game finished")
 
 def record(g,label,consequence,learning,dimension,risky=False):
@@ -280,6 +292,7 @@ def apply(g,index):
                "growth",index==4)
         operating_month(g)
     else: raise ValueError("game finished")
+    g.setdefault("coffee_choices",[]).append(index)
     g["stage"]+=1
     g["finished"]=g["stage"]==6
 
