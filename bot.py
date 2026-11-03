@@ -1227,9 +1227,13 @@ def scene(g):
 
 def scene_text(g):
     label,title,body=scene(g)
+    if g["business"]=="coffee":
+        return (f"☕ <b>Эпизод {g['stage']+1}/6 · {esc(label)}</b>\n\n"
+                f"{esc(body)}\n\n<b>{esc(title)}</b>")
     return (f"{sector(g)['icon']} <b>Решение {g['stage']+1} из 6 · {esc(label)}</b>\n\n"
             f"{esc(body)}\n\n<b>{esc(title)}</b>\n\n"
             f"{visual_v8(g)}\n\nВыбирайте действие кнопкой ниже.")
+
 
 def final_status_v9(g):
     total=sum(x["profit"] for x in g["monthly"])-g.get("crisis_expense",0)
@@ -1326,22 +1330,31 @@ def apply_action(g,index):
     return _generic_apply_action(g,index)
 
 def final_messages_v8(g):
-    parts=_generic_final_messages(g)
-    if g["business"]=="coffee":
-        # Insert a complete reconciliation without using undisclosed "marketing" budgets.
-        total=sum(m["profit"] for m in g["monthly"])-g.get("crisis_expense",0)
-        setup=g["investments"]
-        block=(
-            "🧾 <b>Откуда взялись деньги</b>\n"
-            f"Стартовый учебный капитал: {coffee_model.fmt(g['capital'])}\n"
-            f"Оборудование за игру: −{coffee_model.fmt(setup)}\n"
-            f"Результат пяти месяцев и кризиса: {coffee_model.fmt(total)}\n"
-            f"Остаток: <b>{coffee_model.fmt(g['cash'])}</b>\n\n"
-            "Каждый месячный расход и себестоимость по ингредиентам — в /stats. "
-            "Все суммы условные, специально для учебного сценария."
-        )
-        parts.insert(1,block)
-    return parts
+    if g["business"]!="coffee":
+        return _generic_final_messages(g)
+    title,lead,actions=final_status_v9(g)
+    total=sum(m["profit"] for m in g["monthly"])-g.get("crisis_expense",0)
+    style,strong,improve,_=profile_v8(g)
+    intro=(
+        "🏁 <b>Кофейня. Финал истории</b>\n\n"
+        f"<b>{esc(title)}</b>\n{esc(lead)}\n\n"
+        f"💰 На счёте: {coffee_model.fmt(g['cash'])}\n"
+        f"📈 Результат 5 месяцев с учётом кризиса: {coffee_model.fmt(total)}\n"
+        f"🧭 Ваш стиль: {esc(style)}\n\n"
+        f"🎯 {esc(actions[0])}\n\n"
+        "Все расходы по статьям — в /stats. Ваши решения — в /profile."
+    )
+    course_lines=["📚 <b>Что поможет в реальном бизнесе</b>"]
+    for key in picks_v8(g)[:2]:
+        name,url=COURSE_V8[key]
+        course_lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(name)}</a>")
+    course_lines.extend([
+        f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курс+ — 100+ курсов и подкастов</a>",
+        f"🎁 <b>Скидка 20% на весь платный контент Альфа-Курса</b> "
+        f"по промокоду <code>{esc(PROMO)}</code>. Он уже добавлен в ссылки.",
+    ])
+    return [intro,"\n".join(course_lines)]
+
 
 def load_games():
     try:
@@ -1594,7 +1607,9 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         apply_action(g, ix)
         save_games(games)
         note = g["history"][-1]["consequence"]
-        if g["monthly"]:
+        if g["business"]=="coffee":
+            outcome=coffee_model.story_feedback(g)
+        elif g["monthly"]:
             last = g["monthly"][-1]
             outcome = (f"🎬 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n"
                        + visual_v8(g) + f"\n💰 Резерв: {rub(g['cash'])}\n"
@@ -1610,7 +1625,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.message.reply_text(messages[-1], parse_mode=ParseMode.HTML, reply_markup=final_keyboard(g), disable_web_page_preview=True)
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
-            if g["stage"] in (2,4):
+            if g["business"]!="coffee" and g["stage"] in (2,4):
                 await q.message.reply_photo(photo=graphic_v8(g), caption="📊 Как решения меняют бизнес")
             await send_scene(q.message, g)
 
