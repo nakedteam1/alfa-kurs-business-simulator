@@ -21,6 +21,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
 from dotenv import load_dotenv
 import coffee_model
+import industry_model
 from PIL import Image, ImageDraw, ImageFont
 from telegram import BotCommand, BotCommandScopeChat, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
@@ -954,8 +955,7 @@ def choice_keyboard(g):
     """Minimal action-only keyboard: no spoilers, hints or sales interruptions."""
     buttons = [
         [InlineKeyboardButton(label, callback_data=(
-            f"act:{g['stage']}:{i}:{g['seed']}" if g["business"]=="coffee"
-            else f"act:{g['stage']}:{i}"
+            f"act:{g['stage']}:{i}:{g['seed']}"
         ))]
         for i,(label,_) in enumerate(stage_choices(g))
     ]
@@ -1230,8 +1230,8 @@ def scene(g):
 
 def scene_text(g):
     label,title,body=scene(g)
-    if g["business"]=="coffee":
-        return (f"☕ <b>Эпизод {g['stage']+1}/6 · {esc(label)}</b>\n\n"
+    if g["business"] in BUSINESSES:
+        return (f"{sector(g)['icon']} <b>Эпизод {g['stage']+1}/6 · {esc(label)}</b>\n\n"
                 f"{esc(body)}\n\n<b>{esc(title)}</b>")
     return (f"{sector(g)['icon']} <b>Эпизод {g['stage']+1}/6 · {esc(label)}</b>\n\n"
             f"{esc(body)}\n\n<b>{esc(title)}</b>")
@@ -1299,8 +1299,7 @@ def final_text(g):
     return "\n\n".join(final_messages_v8(g))
 
 
-# Coffee shop: verified money trail and explicit decision mechanics.
-# Other businesses continue using the existing model until independently reviewed.
+# All eight businesses now have short, sector-specific stories and itemized economics.
 _generic_create_game=create_game
 _generic_stage_choices=stage_choices
 _generic_scene=scene
@@ -1312,24 +1311,27 @@ def create_game(uid,experience,industry):
     g=_generic_create_game(uid,experience,industry)
     if industry=="coffee":
         coffee_model.init(g)
+    else:
+        industry_model.init(g,BUSINESSES[industry])
     return g
 
 def stage_choices(g):
     if g["business"]=="coffee":
         return [(label,"") for label in coffee_model.options(g)]
-    return _generic_stage_choices(g)
+    return [(label,"") for label in industry_model.options(g)]
 
 def scene(g):
     if g["business"]=="coffee":
         return coffee_model.scene(g)
-    return _generic_scene(g)
+    return industry_model.scene(g)
 
 def apply_action(g,index):
     if g["business"]=="coffee":
         coffee_model.apply(g,index)
         coffee_model.reconcile(g)
-        return
-    return _generic_apply_action(g,index)
+    else:
+        industry_model.apply(g,index)
+        industry_model.reconcile(g)
 
 def final_messages_v8(g):
     if g["business"]!="coffee":
@@ -1362,7 +1364,7 @@ def load_games():
     try:
         if SAVE.exists():
             data = json.loads(SAVE.read_text(encoding="utf-8"))
-            return {int(k): v for k, v in data.items() if v.get("version") == VERSION and (v.get("business") != "coffee" or v.get("coffee_story_version")==2)}
+            return {int(k): v for k, v in data.items() if v.get("version")==VERSION and ((v.get("business")=="coffee" and v.get("coffee_story_version")==2) or (v.get("business") in industry_model.SCENARIOS and v.get("industry_story_version")==industry_model.MODEL_VERSION))}
     except Exception:
         LOG.exception("Cannot read saved games")
     return {}
@@ -1496,6 +1498,8 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 def report_text(g):
     if g["business"]=="coffee":
         return coffee_model.stats(g)
+    if g["business"] in industry_model.SCENARIOS:
+        return industry_model.stats(g)
     if not g["monthly"]:
         return f"{sector(g)['icon']} <b>{esc(sector(g)['name'])}</b>\n{short_status(g)}\n\nПервый месяц начнётся после выбора цены."
     m = g["monthly"][-1]
@@ -1595,7 +1599,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 return
             _, stage_s, ix_s = fields[:3]
             stage, ix = int(stage_s), int(ix_s)
-            if g["business"]=="coffee":
+            if g["business"] in BUSINESSES:
                 if len(fields)!=4 or fields[3]!=str(g["seed"]):
                     return await q.message.reply_text(
                         "Это кнопка из другой партии. Продолжите игру через /start.")
@@ -1615,6 +1619,8 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         note = g["history"][-1]["consequence"]
         if g["business"]=="coffee":
             outcome=coffee_model.story_feedback(g)
+        elif g["business"] in industry_model.SCENARIOS:
+            outcome=industry_model.story_feedback(g)
         elif g["monthly"]:
             last = g["monthly"][-1]
             outcome = (f"🎬 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n"
@@ -1631,7 +1637,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.message.reply_text(messages[-1], parse_mode=ParseMode.HTML, reply_markup=final_keyboard(g), disable_web_page_preview=True)
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
-            if g["business"]!="coffee" and g["stage"] in (2,4):
+            if g["business"] not in BUSINESSES and g["stage"] in (2,4):
                 await q.message.reply_photo(photo=graphic_v8(g), caption="📊 Как решения меняют бизнес")
             await send_scene(q.message, g)
 
