@@ -1347,7 +1347,7 @@ def load_games():
     try:
         if SAVE.exists():
             data = json.loads(SAVE.read_text(encoding="utf-8"))
-            return {int(k): v for k, v in data.items() if v.get("version") == VERSION}
+            return {int(k): v for k, v in data.items() if v.get("version") == VERSION and (v.get("business") != "coffee" or "coffee_costs" in v)}
     except Exception:
         LOG.exception("Cannot read saved games")
     return {}
