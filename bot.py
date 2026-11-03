@@ -1077,6 +1077,34 @@ SCENARIO_DETAIL = {
  },
 }
 
+_original_event_v8 = event_v8
+
+def event_v8(g):
+    """Replace physical supply disruption with relevant service interruption."""
+    name, text, choices = _original_event_v8(g)
+    if g["seed"] % len(SURPRISES) != 0:
+        return name, text, choices
+    business=g["business"]
+    if business not in ("school","agency","app"):
+        return name,text,choices
+    situations={
+        "school":("Преподаватель не пришёл на занятие",
+                  "Сегодня вечером оплаченный урок, но преподаватель сообщил, что не сможет его провести. Ученики уже ждут ссылку."),
+        "agency":("Подрядчик сорвал срок проекта",
+                  "До сдачи проекта клиенту остался один день. Подрядчик признался, что работа ещё не готова."),
+        "app":("Перед запуском произошёл сбой",
+               "Сегодня пользователи ждут обновление, но критическая ошибка не позволяет открыть сервис."),
+    }
+    title,story=situations[business]
+    labels=[
+        ("Сразу предупредить и предложить замену","Вы сообщили о проблеме и нашли замену. Организация обошлась в 18 000 ₽, доверие удалось сохранить."),
+        ("Срочно исправить любой ценой","Экстренное решение стоило 72 000 ₽. Проблема устранена, но деньги на счёте заметно сократились."),
+        ("Промолчать до последнего","Клиенты узнали о срыве сами. Возвраты и компенсации составили 95 000 ₽, доверие снизилось."),
+    ]
+    revised=[(labels[i][0],item[1],item[2],item[3],item[4],labels[i][1]) for i,item in enumerate(choices)]
+    return title,story,revised
+
+
 def stage_choices(g):
     """Every choice is a specific action matching the question and industry."""
     step=g["stage"]
