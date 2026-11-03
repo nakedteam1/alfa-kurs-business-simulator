@@ -347,33 +347,57 @@ def story_feedback(g):
 
 
 def stats(g):
+    """Optional, detailed ledger. Keep it out of the story chat."""
+    product=PRODUCTS[g["product"]] if g["product"]>=0 else None
     if not g["monthly"]:
-        return ("☕ <b>Учебная экономика кофейни</b>\n"
-                f"На счёте {fmt(g['cash'])}.\nОборудование: {fmt(g['investments'])}.\n"
-                "После выбора цены появится отчёт о продажах.")
+        lines=["☕ <b>Экономика вашей кофейни</b>",
+               f"На счёте: {fmt(g['cash'])}"]
+        if product is not None:
+            lines.extend([
+                "",
+                "<b>Оборудование для старта</b>",
+                item_lines(g["coffee_setup"]),
+                f"Всего: {fmt(g['investments'])}",
+                "",
+                "<b>Себестоимость одного чека</b>",
+                item_lines(g["coffee_costs"]),
+                f"Всего: {fmt(g['cogs'])}",
+                "",
+                "<b>Ежемесячные расходы</b>",
+                item_lines(FIXED),
+                f"Всего: {fmt(sum(x for _,x in FIXED))}",
+            ])
+        lines.append("\n<i>Это учебная модель. После установки цены появится отчёт о продажах.</i>")
+        return "\n".join(lines)
     m=g["monthly"][-1]
     lines=[
-        "☕ <b>Отчёт кофейни: месяц "+str(m["month"])+"</b>",
-        f"Спрос по модели: {m['demand']} чеков. Обслужено: {m['orders']}. Не обслужено: {m['lost']}.",
+        f"☕ <b>Экономика кофейни · месяц {m['month']}</b>",
+        f"Продажи: {m['orders']} чеков из {m['demand']} возможных.",
         f"Выручка: {m['orders']} × {fmt(m['price'])} = {fmt(m['revenue'])}",
-        f"Ингредиенты и упаковка: {m['orders']} × {fmt(m['cogs_per'])} = −{fmt(m['variable'])}",
-        "Постоянные расходы:",
+        "",
+        "<b>Себестоимость одного чека</b>",
+        item_lines(g["coffee_costs"]),
+        f"Всего за {m['orders']} чеков: −{fmt(m['variable'])}",
+        "",
+        "<b>Постоянные расходы</b>",
         item_lines(m["fixed_items"]),
-        f"Всего постоянные расходы: −{fmt(m['fixed'])}",
+        f"Всего: −{fmt(m['fixed'])}",
     ]
     if m["cost_items"]:
-        lines.extend(["Расходы на акции и продвижение:",item_lines(m["cost_items"])])
+        lines.extend(["","<b>Акции и продвижение</b>",item_lines(m["cost_items"])])
     lines.extend([
-        f"Прибыль за месяц: {fmt(m['profit'])}",
-        f"На счёте после месяца: {fmt(m['cash_end'])}",
-        f"Оборудование за всю игру: {fmt(g['investments'])} (вычтено из счёта, отдельно от прибыли)",
-        f"Разовые убытки от кризиса: {fmt(g['crisis_expense'])}",
-        "Предполагаемый спрос: базовый поток × поправка на цену × доверие + эффект выбранных действий.",
-        f"Базовый поток: {m['demand_baseline']} чеков; поправка цены: {m['demand_price_factor']:.2f}; "
-        f"доверия: {m['demand_trust_factor']:.2f}. Дополнительные заказы: {m['demand_extra']}.",
-        "<i>Все суммы и коэффициенты — учебные допущения, не рыночная статистика.</i>",
+        "",
+        f"<b>Результат месяца: {fmt(m['profit'])}</b>",
+        f"На счёте: {fmt(g['cash'])}",
+        "",
+        f"Разовые вложения в оборудование за игру: {fmt(g['investments'])}",
+        f"Разовые потери от кризиса: {fmt(g['crisis_expense'])}",
+        "",
+        "<i>Спрос — учебное допущение: базовый поток, цена, доверие и выбранные действия. "
+        "Это не реальные рыночные данные.</i>",
     ])
     return "\n".join(lines)
+
 
 def reconcile(g):
     profits=sum(m["profit"] for m in g["monthly"])
