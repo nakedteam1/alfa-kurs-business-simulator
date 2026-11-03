@@ -29,7 +29,7 @@ def init(g):
               "coffee_month_costs":[],"coffee_capex":0,"coffee_running_costs":list(FIXED),
               "coffee_next_price_adjustment":0,"coffee_last_extra":[],"coffee_promo_rate":0.0,
               "coffee_current_product":None,"coffee_month_count":0,"coffee_trust_modifier":0,
-              "coffee_cash_open":INITIAL_CASH,"coffee_month1_checked":False,"coffee_loyalty_multiplier":1.0,
+              "coffee_cash_open":INITIAL_CASH,"coffee_month1_checked":False,"coffee_loyalty_multiplier":1.0,"coffee_loyalty_monthly_cost":0,
               "coffee_month_risks":[],"monthly":[],"history":[],"stage":0,"finished":False,
               "trust":56,"price":0,"cogs":0,"product":-1,"debt":0,
               "investments":0,"crisis_expense":0})
@@ -130,7 +130,10 @@ def operating_month(g):
     orders=min(demand,capacity)
     revenue=orders*g["price"]
     variable=orders*g["cogs"]
-    extra=sum(v for _,v in g["coffee_month_costs"])
+    recurring_promo = ([("Бонусные чашки по программе лояльности",g["coffee_loyalty_monthly_cost"])]
+                       if g["coffee_loyalty_monthly_cost"] else [])
+    period_costs=list(g["coffee_month_costs"])+recurring_promo
+    extra=sum(v for _,v in period_costs)
     fixed=g["fixed"]
     profit=revenue-variable-fixed-extra
     cash_before=g["cash"]
@@ -140,7 +143,7 @@ def operating_month(g):
          "fixed":fixed,"marketing":extra,"other_expenses":0,"profit":profit,
          "cash_end":g["cash"],"cash_before":cash_before,"trust_end":g["trust"],
          "unit_margin":g["price"]-g["cogs"],"capacity":capacity,
-         "cost_items":list(g["coffee_month_costs"]),"fixed_items":list(g["coffee_running_costs"]),
+         "cost_items":period_costs,"fixed_items":list(g["coffee_running_costs"]),
          "demand_baseline":base,"demand_price_factor":price_factor,
          "demand_trust_factor":trust_factor,"demand_extra":g["coffee_extra_orders"],
          "demand_multiplier":g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"]}
@@ -193,7 +196,7 @@ def apply(g,index):
             explanation="Помощник стоит 18 000 ₽ в месяц: 12 смен по 1 500 ₽. Очередь стала короче, пропускная способность выросла на 110 чеков."
         elif index==1:
             g["coffee_loyalty_multiplier"]=1.10
-            g["coffee_month_costs"].append(("Бесплатные шестые чашки по карте лояльности",9000))
+            g["coffee_loyalty_monthly_cost"]=9000
             explanation="В учебной модели программа «шестой кофе бесплатно» повышает повторный спрос на 10%. Бонусы обходятся в 9 000 ₽ в месяц."
         elif index==2:
             g["coffee_extra_orders"]=45
