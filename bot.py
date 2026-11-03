@@ -1230,9 +1230,8 @@ def scene_text(g):
     if g["business"]=="coffee":
         return (f"☕ <b>Эпизод {g['stage']+1}/6 · {esc(label)}</b>\n\n"
                 f"{esc(body)}\n\n<b>{esc(title)}</b>")
-    return (f"{sector(g)['icon']} <b>Решение {g['stage']+1} из 6 · {esc(label)}</b>\n\n"
-            f"{esc(body)}\n\n<b>{esc(title)}</b>\n\n"
-            f"{visual_v8(g)}\n\nВыбирайте действие кнопкой ниже.")
+    return (f"{sector(g)['icon']} <b>Эпизод {g['stage']+1}/6 · {esc(label)}</b>\n\n"
+            f"{esc(body)}\n\n<b>{esc(title)}</b>")
 
 
 def final_status_v9(g):
@@ -1474,14 +1473,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def welcome(message):
     await message.reply_text(
-        "🎮 <b>Бизнес-симулятор Альфа-Курса</b>\n\n"
-        "Вы управляете небольшим бизнесом. Принимайте решения и наблюдайте, "
-        "как решения влияют на клиентов, деньги и репутацию.\n\n"
-        "⚡ Шесть решений и финал вашего бизнеса. В конце узнаете свой стиль управления "
-        "и получите персональную подборку курсов.\n\n"
-        "⏱ Около 5–7 минут. Какой у вас опыт?",
+        "🎮 <b>Ваш бизнес. Ваши решения.</b>\n\n"
+        "Шесть ситуаций из жизни предпринимателя. "
+        "Вы принимаете решения — история меняется.\n\n"
+        "☕ Начнём? Вы уже управляете бизнесом или только планируете открыть?",
         parse_mode=ParseMode.HTML, reply_markup=intro_keyboard())
-
 
 async def newgame(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await welcome(update.effective_message)
@@ -1719,6 +1715,22 @@ def smokecheck_v8():
             assert title.endswith("?") and len(options)>=3
             assert all(label and not detail for label,detail in options)
             apply_action(game,0)
+    for seed in range(30):
+        game=create_game(0,"new","coffee")
+        for turn in range(6):
+            scene_preview=scene_text(game)
+            assert len(scene_preview)<500, ("coffee scene too long",turn,len(scene_preview))
+            opts=stage_choices(game)
+            assert 3<=len(opts)<=5
+            ix=(seed+turn*3)%len(opts)
+            label=opts[ix][0]
+            apply_action(game,ix)
+            assert game["history"][-1]["choice"]==label
+            assert len(coffee_model.story_feedback(game))<600
+            assert coffee_model.reconcile(game)
+        assert game["finished"] and len(game["monthly"])==5
+        assert all(len(part)<4096 for part in final_messages_v8(game))
+    LOG.info("Immersive coffee journey audit passed: 30 distinct paths.")
     LOG.info("MVP v9 startup check passed: all business journeys and explicit price choices")
 
 
