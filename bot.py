@@ -20,6 +20,7 @@ import csv
 from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
 from dotenv import load_dotenv
+import coffee_model
 from PIL import Image, ImageDraw, ImageFont
 from telegram import BotCommand, BotCommandScopeChat, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
@@ -1290,6 +1291,57 @@ def final_messages_v8(g):
 
 def final_text(g):
     return "\n\n".join(final_messages_v8(g))
+
+
+# Coffee shop: verified money trail and explicit decision mechanics.
+# Other businesses continue using the existing model until independently reviewed.
+_generic_create_game=create_game
+_generic_stage_choices=stage_choices
+_generic_scene=scene
+_generic_apply_action=apply_action
+_generic_report_text=report_text if "report_text" in globals() else None
+_generic_final_messages=final_messages_v8
+
+def create_game(uid,experience,industry):
+    g=_generic_create_game(uid,experience,industry)
+    if industry=="coffee":
+        coffee_model.init(g)
+    return g
+
+def stage_choices(g):
+    if g["business"]=="coffee":
+        return [(label,"") for label in coffee_model.options(g)]
+    return _generic_stage_choices(g)
+
+def scene(g):
+    if g["business"]=="coffee":
+        return coffee_model.scene(g)
+    return _generic_scene(g)
+
+def apply_action(g,index):
+    if g["business"]=="coffee":
+        coffee_model.apply(g,index)
+        coffee_model.reconcile(g)
+        return
+    return _generic_apply_action(g,index)
+
+def final_messages_v8(g):
+    parts=_generic_final_messages(g)
+    if g["business"]=="coffee":
+        # Insert a complete reconciliation without using undisclosed "marketing" budgets.
+        total=sum(m["profit"] for m in g["monthly"])-g.get("crisis_expense",0)
+        setup=g["investments"]
+        block=(
+            "🧾 <b>Откуда взялись деньги</b>\n"
+            f"Стартовый учебный капитал: {coffee_model.fmt(g['capital'])}\n"
+            f"Оборудование за игру: −{coffee_model.fmt(setup)}\n"
+            f"Результат пяти месяцев и кризиса: {coffee_model.fmt(total)}\n"
+            f"Остаток: <b>{coffee_model.fmt(g['cash'])}</b>\n\n"
+            "Каждый месячный расход и себестоимость по ингредиентам — в /stats. "
+            "Все суммы условные, специально для учебного сценария."
+        )
+        parts.insert(1,block)
+    return parts
 
 def load_games():
     try:
