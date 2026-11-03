@@ -1482,6 +1482,8 @@ async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 def report_text(g):
+    if g["business"]=="coffee":
+        return coffee_model.stats(g)
     if not g["monthly"]:
         return f"{sector(g)['icon']} <b>{esc(sector(g)['name'])}</b>\n{short_status(g)}\n\nПервый месяц начнётся после выбора цены."
     m = g["monthly"][-1]
@@ -1681,6 +1683,24 @@ def smokecheck_v8():
             assert title.endswith("?") and len(options)>=3
             assert all(label and not detail for label,detail in options)
             apply_action(game,0)
+    # Audit all six decisions and all pricing/crisis/staffing/marketing branches.
+    for pid in range(3):
+        for pricing in range(4):
+            for service in range(4):
+                for crisis in range(3):
+                    for staffing in range(4):
+                        for marketing in range(5):
+                            game=create_game(0,"new","coffee")
+                            for step,ix in enumerate((pid,pricing,service,crisis,staffing,marketing)):
+                                title=scene(game)[1]
+                                assert title.endswith("?")
+                                label=stage_choices(game)[ix][0]
+                                apply_action(game,ix)
+                                assert game["history"][-1]["choice"]==label
+                                assert coffee_model.reconcile(game)
+                            assert game["finished"] and len(game["monthly"])==5
+                            assert all(len(p)<4096 for p in final_messages_v8(game))
+    LOG.info("Coffee model audit passed: all 2880 combinations reconcile.")
     LOG.info("MVP v9 startup check passed: all business journeys and explicit price choices")
 
 
