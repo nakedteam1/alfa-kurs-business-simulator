@@ -953,7 +953,10 @@ def industry_keyboard():
 def choice_keyboard(g):
     """Minimal action-only keyboard: no spoilers, hints or sales interruptions."""
     buttons = [
-        [InlineKeyboardButton(label, callback_data=f"act:{g['stage']}:{i}")]
+        [InlineKeyboardButton(label, callback_data=(
+            f"act:{g['stage']}:{i}:{g['seed']}" if g["business"]=="coffee"
+            else f"act:{g['stage']}:{i}"
+        ))]
         for i,(label,_) in enumerate(stage_choices(g))
     ]
     return InlineKeyboardMarkup(buttons)
@@ -1359,7 +1362,7 @@ def load_games():
     try:
         if SAVE.exists():
             data = json.loads(SAVE.read_text(encoding="utf-8"))
-            return {int(k): v for k, v in data.items() if v.get("version") == VERSION and (v.get("business") != "coffee" or "coffee_costs" in v)}
+            return {int(k): v for k, v in data.items() if v.get("version") == VERSION and (v.get("business") != "coffee" or v.get("coffee_story_version")==2)}
     except Exception:
         LOG.exception("Cannot read saved games")
     return {}
@@ -1587,8 +1590,15 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not g or g["finished"]:
             return await q.message.reply_text("Партия закончилась. Напишите /newgame")
         try:
-            _, stage_s, ix_s = data.split(":")
+            fields=data.split(":")
+            if len(fields) not in (3,4):
+                return
+            _, stage_s, ix_s = fields[:3]
             stage, ix = int(stage_s), int(ix_s)
+            if g["business"]=="coffee":
+                if len(fields)!=4 or fields[3]!=str(g["seed"]):
+                    return await q.message.reply_text(
+                        "Это кнопка из другой партии. Продолжите игру через /start.")
         except (ValueError, TypeError):
             return
         if stage != g["stage"]:
