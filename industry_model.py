@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 SCENARIOS = json.loads(Path(__file__).with_name("sector_scenarios.json").read_text(encoding="utf-8"))
-MODEL_VERSION = 1
+MODEL_VERSION = 2
 
 def money(value):
     value=int(round(value))
@@ -41,6 +41,7 @@ def init(g,legacy_business):
         "industry_fixed_items":[list(x) for x in sc["fixed"]],
         "industry_month_costs":[],
         "industry_extra_orders":0,
+        "industry_recurring_orders":0,
         "industry_month_factor":1.0,
         "industry_crisis_note":"",
         "industry_team_note":"",
@@ -83,25 +84,32 @@ def scene(g):
         return ("Перед запуском","С чего начнёте продажи?",sc["start"])
     if turn==1:
         p=product(g)
-        return ("Первый покупатель","Какую цену укажете?",
-                f"{sc['price']} Себестоимость {money(g['cogs'])} на одну продажу.")
+        return ("Первый клиент","Какую цену укажете?",
+                f"{sc['price']} Себестоимость одной продажи — {money(g['cogs'])}, "
+                "остальные расходы учитываются отдельно.")
     if turn==2:
-        return (sc["problemTitle"],"Как поступите?",sc["problem"])
+        m=g["monthly"][-1]
+        return (sc["problemTitle"],"Как будете развиваться?",
+                f"Первый месяц: {unit(g,m['orders'])}, прибыль {money(m['profit'])}. "
+                f"{sc['problem']}")
     if turn==3:
-        return (sc["crisisTitle"],"Ваше решение?",sc["crisis"])
+        prior=g["history"][-1]["consequence"] if len(g["history"])>=3 else ""
+        bridge=(f"{prior} " if prior else "")
+        return (sc["crisisTitle"],"Как действовать?",
+                f"{bridge}{sc['crisis']}")
     if turn==4:
-        outcome=g.get("industry_crisis_note","")
-        # A short bridge connects the current operational situation to the crisis.
-        bridge=f"{outcome} " if outcome else ""
-        return ("Дела в команде","Как измените работу?",
+        recent=g.get("industry_crisis_note","")
+        bridge=f"{recent} " if recent else ""
+        return ("Следующий этап роста","Как улучшите процессы?",
                 f"{bridge}{sc['team']}")
     if turn==5:
         context=g.get("industry_team_note","")
         bridge=f"{context} " if context else ""
-        return ("Последний месяц","Как будете искать клиентов?",
-                f"{bridge}{sc['competitor']} На счёте {money(g['cash'])}.")
+        last=g["monthly"][-1]
+        return ("Новые возможности","Как привлечёте ещё клиентов?",
+                f"{bridge}{sc['competitor']} "
+                f"Прошлый месяц: {unit(g,last['orders'])}, на счёте {money(g['cash'])}.")
     raise ValueError("game finished")
-
 def record(g,label,consequence,dimension,risky=False):
     g["history"].append({
         "stage":g["stage"]+1,"choice":label,"consequence":consequence,
@@ -148,7 +156,7 @@ def operating_month(g):
     base_price=g["industry_prices"][g["product"]]
     price_factor=max(.55,1-(g["price"]/base_price-1)*.6)
     trust_factor=max(.65,1+(g["trust"]-56)/300)
-    demand=max(0,round(p["base"]*price_factor*trust_factor*g["industry_month_factor"])+g["industry_extra_orders"])
+    demand=max(0,round(p["base"]*price_factor*trust_factor*g["industry_month_factor"])+g["industry_extra_orders"]+g.get("industry_recurring_orders",0))
     orders=min(demand,g["capacity"])
     revenue=orders*g["price"]
     variable=orders*per_sale
@@ -158,12 +166,13 @@ def operating_month(g):
     g["cash"]+=profit
     g["monthly"].append({
         "month":month,"demand":demand,"orders":orders,"lost":max(0,demand-orders),
-        "price":g["price"],"revenue":revenue,"variable":variable,"fixed":expenses,
+        "price":g["price"],"revenue":revenue,"variable":variable,"contribution":revenue-variable,"fixed":expenses,
         "marketing":actions,"other_expenses":0,"profit":profit,"cash_end":g["cash"],
         "capacity":g["capacity"],"cost_items":[list(x) for x in g["industry_month_costs"]],
         "fixed_items":[list(x) for x in regular],"unit_margin":g["price"]-per_sale,
         "trust_end":g["trust"],"demand_baseline":p["base"],
         "price_factor":price_factor,"trust_factor":trust_factor,
+        "demand_extra":g["industry_extra_orders"]+g.get("industry_recurring_orders",0),
     })
     g["industry_extra_orders"]=0
     g["industry_month_factor"]=1.0
@@ -202,7 +211,9 @@ def apply(g,index):
     elif turn==2:
         action=cfg(g)["service"][index]
         note=apply_effect(g,action)
-        record(g,label,note,"customers",index==3)
+        g["industry_recurring_orders"]+=g["industry_extra_orders"]
+        g["industry_extra_orders"]=0
+        record(g,label,note,"growth",False)
         operating_month(g)
     elif turn==3:
         action=cfg(g)["crisisActions"][index]
@@ -228,17 +239,33 @@ def apply(g,index):
 
 def story_feedback(g):
     step=g["stage"]-1
-    if step<0: return ""
-    note=g["history"][-1]["consequence"]
+    note=g["history"][-1]["consequence"].split("\n")[0]
     if step==0:
-        pulse=f"💰 Остаток: {money(g['cash'])}"
+        return (f"{cfg(g)['name']}: <b>Начало истории</b>\n\n"
+                f"{product(g)['name']} — первый продукт.\n"
+                f"💰 На счёте: {money(g['cash'])}")
+    m=g["monthly"][-1]
+    previous=g["monthly"][-2] if len(g["monthly"])>1 else None
+    if step==1:
+        contribution=m["revenue"]-m["variable"]
+        details=(f"🧮 ({money(m['price'])} − {money(g['cogs'])}) × {m['orders']} "
+                 f"= {money(contribution)} маржинального дохода.\n"
+                 f"После постоянных расходов {money(m['fixed'])} прибыль: "
+                 f"<b>{money(m['profit'])}</b>.")
     else:
-        m=g["monthly"][-1]
-        pulse=(f"📊 Месяц {m['month']}: {unit(g,m['orders'])} · "
-               f"прибыль {money(m['profit'])}\n"
-               f"💰 На счёте: {money(g['cash'])}")
-    return f"{cfg(g)['name']}: <b>что произошло</b>\n\n{note}\n\n{pulse}"
-
+        delta=m["orders"]-previous["orders"]
+        profit_delta=m["profit"]-previous["profit"]
+        osign="+" if delta>0 else ""
+        psign="+" if profit_delta>0 else ""
+        details=(f"📊 Продажи: {unit(g,m['orders'])} ({osign}{delta} к прошлому месяцу).\n"
+                 f"Прибыль: <b>{money(m['profit'])}</b> "
+                 f"(изменение {psign}{money(profit_delta)}).")
+        if step==2 and g.get("industry_recurring_orders"):
+            details=(f"📈 Дополнительный предполагаемый спрос: "
+                     f"+{g['industry_recurring_orders']} продаж в месяц.\n" + details)
+    return (f"🎬 <b>Что произошло</b>\n\n{note}\n\n{details}\n"
+            f"💰 На счёте: {money(g['cash'])}.\n"
+            "<i>Финансовая расшифровка — /stats</i>")
 def stats(g):
     sc=cfg(g)
     head=f"{sc['name']} · учебная экономика"
@@ -256,6 +283,7 @@ def stats(g):
             f"Продано: {unit(g,m['orders'])}, спрос по модели: {unit(g,m['demand'])}",
             f"Выручка: {m['orders']} × {money(m['price'])} = {money(m['revenue'])}",
             f"Переменные расходы: {money(m['variable'])}",
+            f"Маржинальный доход: {money(m['revenue']-m['variable'])}",
             "<b>Постоянные расходы</b>",items_text(m["fixed_items"]),
             f"Всего постоянные расходы: {money(m['fixed'])}"])
         if m["cost_items"]:
