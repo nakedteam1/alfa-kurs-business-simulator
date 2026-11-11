@@ -1887,6 +1887,37 @@ def smokecheck_v8():
         for choice in (1,1,1,1,1,2):
             apply_action(test,choice)
         assert sum(row["profit"] for row in test["monthly"])-test["crisis_expense"]>0,sector
+    for sector in BUSINESSES:
+        playable=create_game(0,"new",sector)
+        for ix in (1,1,1,1):
+            apply_action(playable,ix)
+        title=scene(playable)[1]
+        assert "ответите" in title.lower(),(sector,title)
+        choices=stage_choices(playable)
+        assert len(choices)==4 and all("«" in c[0] for c in choices),sector
+        before=playable["trust"]
+        apply_action(playable,0)
+        assert playable["history"][-1]["dimension"]=="customers",sector
+        assert playable["trust"]>before,sector
+        apply_action(playable,2)
+        strong,weak,materials=personal_review_v11(playable)
+        assert strong and weak and len(materials)==2
+        assert any(h["choice"] in strong for h in playable["history"]) or "Вы проверили предложение" in strong
+        assert materials[0][0]!=materials[1][0]
+        assert all(len(part)<4096 for part in final_messages_v8(playable))
+        assert playable["finished"]
+        assert len(decision_signal_v11(playable))<180
+        bad=create_game(0,"new",sector)
+        for ix in (1,1,1,1):
+            apply_action(bad,ix)
+        trust=bad["trust"]
+        apply_action(bad,3)
+        assert bad["trust"]<trust,sector
+        assert bad["history"][-1]["risky"],sector
+        apply_action(bad,2)
+        _,weak_bad,_=personal_review_v11(bad)
+        assert bad["history"][4]["choice"] in weak_bad,sector
+    LOG.info("Customer dialogue and decision-specific feedback passed for all eight industries.")
     LOG.info("Financial clarity checks passed: breakfast 148800 contribution vs 3800 profit; 10/day loyalty; growth results.")
     LOG.info("Eight-industry MVP check passed: 96 end-to-end games plus pricing cases.")
 
