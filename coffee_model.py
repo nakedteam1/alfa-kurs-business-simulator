@@ -29,7 +29,8 @@ def init(g):
               "coffee_month_costs":[],"coffee_capex":0,"coffee_running_costs":list(FIXED),
               "coffee_next_price_adjustment":0,"coffee_last_extra":[],"coffee_promo_rate":0.0,
               "coffee_current_product":None,"coffee_month_count":0,"coffee_trust_modifier":0,
-              "coffee_story_version":3,"coffee_choices":[],
+              "coffee_story_version":4,"coffee_choices":[],
+              "coffee_customer_monthly_orders":0,
               "coffee_growth_daily":0,"coffee_growth_monthly_cost":0,
               "coffee_cash_open":INITIAL_CASH,"coffee_month1_checked":False,"coffee_loyalty_multiplier":1.0,"coffee_loyalty_monthly_cost":0,
               "coffee_month_risks":[],"monthly":[],"history":[],"stage":0,"finished":False,
@@ -59,10 +60,10 @@ def options(g):
                 "Купить новый холодильник",
                 "Закрыться на день"]
     if stage==4:
-        return ["Нанять второго бариста",
-                "Подключить предзаказ",
-                "Работать меньше часов",
-                "Перевести бариста на полставки"]
+        return ["«Да, подключим предзаказ»",
+                "«Согласуем регулярную доставку»",
+                "«Соберу вручную к 9:00»",
+                "«Нет, нам не до ваших заказов»"]
     if stage==5:
         return ["Реклама поблизости · 30 000 ₽",
                 "Купоны в соседних офисах · 15 000 ₽",
@@ -98,22 +99,21 @@ def scene(g):
                 f"{bridge} Но сегодня утром холодильник перестал охлаждать. "
                 "Продукты нужно срочно переместить в исправное оборудование или списать.")
     if stage==4:
-        m=g["monthly"][-1]
         prev=g.get("coffee_choices",[])
-        crisis=("После вынужденного выходного вы снова открылись."
+        crisis=("После вынужденного выходного кофейня открылась снова."
                 if len(prev)>3 and prev[3]==2 else
-                "С холодильником разобрались. Точка снова работает.")
-        load=(f"За месяц пришло {m['demand']} потенциальных заказов, "
-              f"вы обслужили {m['orders']}." )
-        return ("Точка растёт","Во что вложитесь дальше?",f"{crisis} {load} Пора решить, как работать эффективнее.")
+                "Холодильник снова работает, гости возвращаются.")
+        return ("Сообщение от гостя","Что Вы ответите?",
+                f"{crisis} Менеджер соседнего офиса пишет: «Соберёте 10 кофе к 9:00? "
+                "Хотим забирать без очереди каждую пятницу».")
     if stage==5:
         team=g.get("coffee_choices",[])
         last=team[4] if len(team)>4 else 0
         setup=[
-            "Второй бариста уже помогает готовить заказы.",
-            "Предзаказ позволил разгрузить стойку.",
-            "Теперь вы работаете в более короткие смены.",
-            "Вы управляете точкой с компактной командой.",
+            "В офисе рядом теперь оформляют предзаказы.",
+            "С соседним офисом согласована регулярная доставка.",
+            "Первый офисный заказ вы собрали лично.",
+            "Вы решили пока не принимать корпоративные заказы.",
         ][last]
         m=g["monthly"][-1]
         return ("Пятый месяц впереди","Как ускорите развитие?",
@@ -142,7 +142,7 @@ def operating_month(g):
     # Every 10% higher price is modelled as 6% fewer potential orders.
     price_factor=max(.55,1-(price_ratio-1)*.6)
     trust_factor=max(.65,1+(g["trust"]-56)/300)
-    demand=max(0,round(base*price_factor*trust_factor*g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"])+g.get("coffee_growth_daily",0)*24+g["coffee_extra_orders"])
+    demand=max(0,round(base*price_factor*trust_factor*g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"])+g.get("coffee_growth_daily",0)*24+g.get("coffee_customer_monthly_orders",0)+g["coffee_extra_orders"])
     capacity=g["capacity"]
     orders=min(demand,capacity)
     revenue=orders*g["price"]
@@ -162,7 +162,7 @@ def operating_month(g):
          "unit_margin":g["price"]-g["cogs"],"contribution":revenue-variable,"capacity":capacity,
          "cost_items":period_costs,"fixed_items":list(g["coffee_running_costs"]),
          "demand_baseline":base,"demand_price_factor":price_factor,
-         "demand_trust_factor":trust_factor,"demand_extra":g["coffee_extra_orders"]+g.get("coffee_growth_daily",0)*24,
+         "demand_trust_factor":trust_factor,"demand_extra":g["coffee_extra_orders"]+g.get("coffee_growth_daily",0)*24+g.get("coffee_customer_monthly_orders",0),
          "demand_multiplier":g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"]}
     g["monthly"].append(row)
     g["coffee_month_costs"]=[]
@@ -257,26 +257,40 @@ def apply(g,index):
         operating_month(g)
     elif step==4:
         if index==0:
-            g["fixed"]+=38000;g["capacity"]+=170
-            g["coffee_running_costs"].append(("Второй бариста",38000))
-            note="Второй бариста обходится в 38 000 ₽ в месяц. Теперь можно обслужить на 170 гостей больше."
-        elif index==1:
-            debit_capex(g,[("Настройка системы предзаказа",25000)])
-            g["capacity"]+=120;g["fixed"]+=2000
+            debit_capex(g,[("Настройка предзаказов для офисов",25000)])
+            g["fixed"]+=2000
             g["coffee_running_costs"].append(("Сервис предзаказа",2000))
-            note="Система предзаказа стоила 25 000 ₽ на запуск и ещё 2 000 ₽ в месяц. Очередь сократилась, мощность выросла на 120 заказов."
+            g["capacity"]+=120
+            g["coffee_customer_monthly_orders"]+=75
+            g["trust"]+=6
+            note=("«Да, подключим предзаказ». Настройка стоила 25 000 ₽, "
+                  "сервис — 2 000 ₽/мес. Учебная модель: +75 потенциальных заказов в месяц "
+                  "и +120 чеков пропускной способности.")
+        elif index==1:
+            g["fixed"]+=8000
+            g["coffee_running_costs"].append(("Доставка в соседний офис",8000))
+            g["capacity"]+=80
+            g["coffee_customer_monthly_orders"]+=95
+            g["trust"]+=5
+            note=("«Согласуем регулярную доставку». Организация доставки — 8 000 ₽/мес., "
+                  "мощность +80 чеков; модель предполагает +95 заказов в месяц.")
         elif index==2:
-            g["fixed"]-=12000;g["capacity"]-=100
-            g["coffee_running_costs"].append(("Экономия от сокращения часов", -12000))
-            note="Сокращён график: экономия на сменах и коммунальных услугах 12 000 ₽ в месяц, но можно обслужить на 100 гостей меньше."
+            g["coffee_month_costs"].append(("Доплата за раннюю сборку офисного заказа",4000))
+            g["coffee_extra_orders"]+=20
+            g["trust"]+=3
+            note=("«Соберу вручную к 9:00». На раннюю подготовку потратили 4 000 ₽ "
+                  "и выполнили дополнительные офисные заказы без отдельной системы.")
         else:
-            g["fixed"]-=36000;g["capacity"]-=220;g["trust"]-=8
-            g["coffee_running_costs"].append(("Экономия на сотруднике", -36000))
-            note="Сэкономили 36 000 ₽ в месяц, но число обслуживаемых гостей уменьшилось на 220. Очереди выросли."
-        g["capacity"]=max(120,g["capacity"]);g["trust"]=max(15,g["trust"])
-        record(g,label,note,"Изменение нагрузки влияет на число выполненных заказов, а зарплата — на ежемесячные расходы.",
-               "team",index==3)
+            g["coffee_customer_monthly_orders"]-=35
+            g["trust"]-=9
+            note=("«Нет, нам не до ваших заказов». Офис нашёл другую кофейню. "
+                  "По учебной модели потенциальный спрос снизился на 35 заказов в месяц.")
+        g["trust"]=max(15,min(95,g["trust"]))
+        record(g,label,note,
+               "Ответ клиенту меняет доверие и спрос; расходы на сервис и доставку учитываются отдельно.",
+               "customers",index==3)
         operating_month(g)
+
     elif step==5:
         campaigns=[
             ([("Реклама в районе: 500 переходов по 60 ₽",30000)],60,
