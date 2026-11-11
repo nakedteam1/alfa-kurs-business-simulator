@@ -6,15 +6,15 @@ Expenses are booked once and cash reconciles with operating result and capex.
 """
 PRODUCTS = [
     {"name":"Кофе с собой", "price":260,"costs":[("Кофейные зёрна",31),("Молоко и сахар",36),("Стакан и крышка",17)],
-     "setup":[("Кофемолка и допоборудование",45000),("Вывеска и меню",15000)],"base":720},
+     "setup":[("Кофемолка и допоборудование",45000),("Вывеска и меню",15000)],"base":830},
     {"name":"Кофе + завтрак", "price":390,"costs":[("Кофе и молоко",45),("Ингредиенты завтрака",85),("Упаковка и расходники",20)],
      "setup":[("Гриль для завтраков",45000),("Холодильник и хранение",25000),("Посуда и инвентарь",15000)],"base":620},
     {"name":"Авторские напитки", "price":490,"costs":[("Кофе, сиропы, фрукты",125),("Молоко и топпинги",60),("Стакан и расходники",25)],
-     "setup":[("Профессиональный блендер",65000),("Холодильная витрина",35000),("Инвентарь бариста",10000)],"base":470},
+     "setup":[("Профессиональный блендер",65000),("Холодильная витрина",35000),("Инвентарь бариста",10000)],"base":550},
 ]
 FIXED = [("Аренда точки",55000),("Зарплата бариста",72000),("Коммунальные услуги",12000),("Касса, связь и учёт",6000)]
 INITIAL_CASH = 650000
-MONTH_CAPACITY = 760
+MONTH_CAPACITY = 1120
 
 def fmt(v):
     return f"{int(round(v)):,}".replace(",", " ") + " ₽"
@@ -29,7 +29,8 @@ def init(g):
               "coffee_month_costs":[],"coffee_capex":0,"coffee_running_costs":list(FIXED),
               "coffee_next_price_adjustment":0,"coffee_last_extra":[],"coffee_promo_rate":0.0,
               "coffee_current_product":None,"coffee_month_count":0,"coffee_trust_modifier":0,
-              "coffee_story_version":2,"coffee_choices":[],
+              "coffee_story_version":3,"coffee_choices":[],
+              "coffee_growth_daily":0,"coffee_growth_monthly_cost":0,
               "coffee_cash_open":INITIAL_CASH,"coffee_month1_checked":False,"coffee_loyalty_multiplier":1.0,"coffee_loyalty_monthly_cost":0,
               "coffee_month_risks":[],"monthly":[],"history":[],"stage":0,"finished":False,
               "trust":56,"price":0,"cogs":0,"product":-1,"debt":0,
@@ -40,84 +41,85 @@ def snapshot(g):
             "capex":g["investments"],"trust":g["trust"],"orders":sum(m["orders"] for m in g["monthly"])}
 
 def options(g):
-    """Short, concrete actions; outcome is only shown after selection."""
-    stage = g["stage"]
-    if stage == 0:
+    stage=g["stage"]
+    if stage==0:
         return [p["name"] for p in PRODUCTS]
-    if stage == 1:
-        p = PRODUCTS[g["product"]]
-        prices = [round(p["price"]*.9/10)*10, p["price"],
-                  round(p["price"]*1.17/10)*10, max(10,int(g["cogs"]*.83))]
-        return [f"Написать на ценнике {fmt(price)}" for price in prices]
-    if stage == 2:
-        return ["Позвать помощника на утро",
-                "Готовить заготовки до открытия",
-                "Сделать отдельную стойку выдачи",
-                "Оставить всё как есть"]
-    if stage == 3:
+    if stage==1:
+        p=PRODUCTS[g["product"]]
+        prices=[round(p["price"]*.9/10)*10,p["price"],
+                round(p["price"]*1.17/10)*10,round(p["price"]*.8/10)*10]
+        return [f"Написать на ценнике {fmt(x)}" for x in prices]
+    if stage==2:
+        return ["Раздать пробники в офисах · 12 000 ₽",
+                "Запустить клуб постоянных гостей · 9 000 ₽/мес.",
+                "Сделать отдельную выдачу · 10 000 ₽",
+                "Пока расти без вложений"]
+    if stage==3:
         return ["Взять холодильник напрокат и вызвать мастера",
                 "Купить новый холодильник",
                 "Закрыться на день"]
-    if stage == 4:
+    if stage==4:
         return ["Нанять второго бариста",
                 "Подключить предзаказ",
                 "Работать меньше часов",
                 "Перевести бариста на полставки"]
-    if stage == 5:
+    if stage==5:
         return ["Реклама поблизости · 30 000 ₽",
                 "Купоны в соседних офисах · 15 000 ₽",
                 "SMS прежним гостям · 8 000 ₽",
-                "Не запускать рекламу",
+                "Сохранить текущий поток",
                 "Реклама по всему городу · 90 000 ₽"]
     return []
-
 def scene(g):
-    """One vivid moment, one decision; never an accounting lecture."""
-    stage = g["stage"]
-    if stage == 0:
-        return ("За три дня до открытия", "Что будет главным в меню?",
-                "☕ На двери новой кофейни уже висит «Скоро открытие». "
-                "Кофемашина на месте. Осталось решить, за чем гости будут заходить.")
-    if stage == 1:
-        p = PRODUCTS[g["product"]]
-        return ("Утро открытия", "Какую цену напишете на ценнике?",
-                f"Первый гость ждёт у стойки. Вы готовите «{p['name']}». "
-                f"Ингредиенты и упаковка обходятся в {fmt(g['cogs'])} за чек.")
-    if stage == 2:
-        m = g["monthly"][-1]
-        return ("08:40. Очередь у двери", "Что ответите бариста?",
-                f"За первый месяц вы продали {m['orders']} чеков. "
-                "Сегодня бариста пишет: «Очередь до двери. Двое ушли, не дождавшись!»")
-    if stage == 3:
-        return ("07:10. Срочное сообщение", "Ваше решение?",
-                "Холодильник перестал охлаждать. До открытия меньше часа, "
-                "а молоко и продукты для завтраков начинают портиться.")
-    if stage == 4:
-        m = g["monthly"][-1]
-        previous = g.get("coffee_choices",[])
-        after_crisis = ("После вынужденного выходного кофейня снова открылась."
-                        if len(previous)>3 and previous[3]==2 else
-                        "После поломки кофейня вернулась к обычной работе.")
-        if m["lost"] > 0:
-            trigger = f"Но за месяц вы не успели обслужить {m['lost']} гостей."
-        else:
-            trigger = "Утром посетителей становится больше, и бариста едва справляется."
-        return ("Пятница, час пик", "Как перестроите смены?",
-                f"{after_crisis} {trigger}")
-    if stage == 5:
-        previous = g.get("coffee_choices",[])
-        last = previous[4] if len(previous)>4 else 0
-        team_note = [
-            "Новый бариста уже в команде.",
-            "Гости привыкли заказывать заранее.",
-            "Точка теперь закрывается раньше.",
-            "После сокращения смены очередь иногда возвращается.",
+    stage=g["stage"]
+    if stage==0:
+        return ("Скоро открытие","Что будет главным в меню?",
+                "☕ Кофемашина уже стоит у окна. Осталось выбрать, за чем гости будут возвращаться.")
+    if stage==1:
+        p=PRODUCTS[g["product"]]
+        return ("Утро открытия","Какую цену укажете?",
+                f"Первый гость ждёт у стойки. «{p['name']}» обходится в {fmt(g['cogs'])} за чек — "
+                "это ингредиенты и упаковка, без аренды и зарплат.")
+    if stage==2:
+        m=g["monthly"][-1]
+        result="плюс" if m["profit"]>=0 else "минус"
+        return ("Первый месяц позади","Как привлечёте больше гостей?",
+                f"Вы продали {m['orders']} чеков; результат месяца — {result} {fmt(abs(m['profit']))}. "
+                "Рядом офисы, жильцы и постоянные гости: точку можно развивать.")
+    if stage==3:
+        prior=g.get("coffee_choices",[])
+        bridge=[
+            "После пробников о вас узнали в соседних офисах.",
+            "Программа постоянных гостей начала приводить новых посетителей.",
+            "Выделенная выдача помогает справляться с заказами.",
+            "Вы пока сохраняете привычный поток.",
+        ][prior[2]] if len(prior)>2 else "Кофейня набирает обороты."
+        return ("07:10. Неожиданный сбой","Как сохраните работу?",
+                f"{bridge} Но сегодня утром холодильник перестал охлаждать. "
+                "Продукты нужно срочно переместить в исправное оборудование или списать.")
+    if stage==4:
+        m=g["monthly"][-1]
+        prev=g.get("coffee_choices",[])
+        crisis=("После вынужденного выходного вы снова открылись."
+                if len(prev)>3 and prev[3]==2 else
+                "С холодильником разобрались. Точка снова работает.")
+        load=(f"За месяц пришло {m['demand']} потенциальных заказов, "
+              f"вы обслужили {m['orders']}." )
+        return ("Точка растёт","Во что вложитесь дальше?",f"{crisis} {load} Пора решить, как работать эффективнее.")
+    if stage==5:
+        team=g.get("coffee_choices",[])
+        last=team[4] if len(team)>4 else 0
+        setup=[
+            "Второй бариста уже помогает готовить заказы.",
+            "Предзаказ позволил разгрузить стойку.",
+            "Теперь вы работаете в более короткие смены.",
+            "Вы управляете точкой с компактной командой.",
         ][last]
-        return ("Последний месяц", "Как будете привлекать гостей?",
-                f"{team_note} Через дорогу открылся конкурент с яркой вывеской. "
-                f"На вашем счёте {fmt(g['cash'])}.")
+        m=g["monthly"][-1]
+        return ("Пятый месяц впереди","Как ускорите развитие?",
+                f"{setup} В прошлом месяце продано {m['orders']} чеков. "
+                "Рядом есть офисы и активное местное сообщество — можно найти новых гостей.")
     raise ValueError("game finished")
-
 def record(g,label,consequence,learning,dimension,risky=False):
     g["history"].append({"stage":g["stage"]+1,"choice":label,"consequence":consequence,
                          "learning":learning,"dimension":dimension,"trait":"impulse" if risky else "care",
@@ -140,13 +142,13 @@ def operating_month(g):
     # Every 10% higher price is modelled as 6% fewer potential orders.
     price_factor=max(.55,1-(price_ratio-1)*.6)
     trust_factor=max(.65,1+(g["trust"]-56)/300)
-    demand=max(0,round(base*price_factor*trust_factor*g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"])+g["coffee_extra_orders"])
+    demand=max(0,round(base*price_factor*trust_factor*g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"])+g.get("coffee_growth_daily",0)*24+g["coffee_extra_orders"])
     capacity=g["capacity"]
     orders=min(demand,capacity)
     revenue=orders*g["price"]
     variable=orders*g["cogs"]
     recurring_promo = ([("Бонусные чашки по программе лояльности",g["coffee_loyalty_monthly_cost"])]
-                       if g["coffee_loyalty_monthly_cost"] else [])
+                       if g["coffee_loyalty_monthly_cost"] else []) + ([("Клуб постоянных гостей (24 дня)",g["coffee_growth_monthly_cost"])] if g.get("coffee_growth_monthly_cost") else [])
     period_costs=list(g["coffee_month_costs"])+recurring_promo
     extra=sum(v for _,v in period_costs)
     fixed=g["fixed"]
@@ -157,10 +159,10 @@ def operating_month(g):
          "price":g["price"],"cogs_per":g["cogs"],"revenue":revenue,"variable":variable,
          "fixed":fixed,"marketing":extra,"other_expenses":0,"profit":profit,
          "cash_end":g["cash"],"cash_before":cash_before,"trust_end":g["trust"],
-         "unit_margin":g["price"]-g["cogs"],"capacity":capacity,
+         "unit_margin":g["price"]-g["cogs"],"contribution":revenue-variable,"capacity":capacity,
          "cost_items":period_costs,"fixed_items":list(g["coffee_running_costs"]),
          "demand_baseline":base,"demand_price_factor":price_factor,
-         "demand_trust_factor":trust_factor,"demand_extra":g["coffee_extra_orders"],
+         "demand_trust_factor":trust_factor,"demand_extra":g["coffee_extra_orders"]+g.get("coffee_growth_daily",0)*24,
          "demand_multiplier":g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"]}
     g["monthly"].append(row)
     g["coffee_month_costs"]=[]
@@ -193,7 +195,7 @@ def apply(g,index):
     elif step==1:
         p=PRODUCTS[g["product"]]
         price=[round(p["price"]*.9/10)*10,p["price"],round(p["price"]*1.17/10)*10,
-               max(10,int(g["cogs"]*.83))][index]
+               round(p["price"]*.8/10)*10][index]
         g["price"]=price
         risky=price<g["cogs"]
         record(g,label,
@@ -206,24 +208,27 @@ def apply(g,index):
         operating_month(g)
     elif step==2:
         if index==0:
-            g["fixed"]+=18000; g["capacity"]+=110; g["trust"]+=7
-            g["coffee_running_costs"].append(("Помощник по утрам: 12 смен × 1 500 ₽",18000))
-            explanation="Помощник работает 12 утренних смен по 1 500 ₽. Это 18 000 ₽ ежемесячно. Мощность выросла на 110 чеков."
+            g["coffee_extra_orders"]+=90
+            g["coffee_month_costs"].append(("Пробники и доставка в офисы",12000))
+            g["trust"]+=3
+            explanation="Раздали пробники в соседних офисах за 12 000 ₽. В учебной модели это +90 потенциальных заказов в этом месяце."
         elif index==1:
-            g["fixed"]+=9000; g["capacity"]+=80; g["trust"]+=3
-            g["coffee_running_costs"].append(("Дополнительные часы на подготовку ингредиентов",9000))
-            explanation="Теперь ингредиенты готовят до открытия. Дополнительные часы стоят 9 000 ₽ в месяц. В часы пик можно обслужить на 80 гостей больше."
+            g["coffee_growth_daily"]=10
+            g["coffee_growth_monthly_cost"]=9000
+            g["trust"]+=3
+            explanation="Запустили клуб постоянных гостей за 9 000 ₽ в месяц. Учебное допущение: +10 потенциальных заказов в день, или +240 в месяц (24 рабочих дня)."
         elif index==2:
-            debit_capex(g,[("Стойка выдачи и маркировка заказов",10000)])
-            g["capacity"]+=60; g["trust"]+=4
-            explanation="Отдельная стойка выдачи обошлась в 10 000 ₽. Её установили один раз, а пропускная способность выросла на 60 чеков в месяц."
+            debit_capex(g,[("Стойка отдельной выдачи",10000)])
+            g["capacity"]+=120
+            g["coffee_extra_orders"]+=35
+            g["trust"]+=4
+            explanation="Поставили стойку за 10 000 ₽. Мощность +120 чеков в месяц; предполагаемый спрос вырос на 35 заказов."
         else:
-            g["trust"]-=9
-            explanation="График не изменился. Очереди остались, и несколько гостей перестали возвращаться. Дополнительных расходов нет."
+            explanation="Вы пока ничего не меняете. Сохранили деньги на счёте и прежний поток гостей."
         g["trust"]=max(15,min(95,g["trust"]))
         record(g,label,explanation,
-               "Расходы на смены повторяются ежемесячно. Покупка стойки — разовое вложение.",
-               "customers",index==3)
+               "Спрос и фактические продажи различаются: дополнительные гости приносят деньги, если вы успеваете их обслуживать.",
+               "growth",False)
         operating_month(g)
     elif step==3:
         if index==0:
@@ -297,55 +302,33 @@ def apply(g,index):
     g["finished"]=g["stage"]==6
 
 def story_feedback(g):
-    """One outcome beat and one financial pulse, with full ledger on demand."""
     step=g["stage"]-1
-    ix=g.get("coffee_last_choice",0)
+    note=g["history"][-1]["consequence"].split("\n")[0]
     if step==0:
-        product=PRODUCTS[g["product"]]
-        cost=sum(x for _,x in product["setup"])
-        text=(f"Меню готово: «{product['name']}».\n"
-              f"Оборудование для запуска обошлось в {fmt(cost)}.")
-    elif step==1:
-        text=(f"Ценник повесили: {fmt(g['price'])}.\n"
-              f"Из каждого чека {fmt(g['cogs'])} уходит на продукты и упаковку.")
-    elif step==2:
-        text=[
-            "На утренние смены вышел помощник за 18 000 ₽ в месяц. Очередь стала короче.",
-            "Бариста готовит заготовки заранее. Дополнительные часы — 9 000 ₽ в месяц.",
-            "Стойка выдачи обошлась в 10 000 ₽. Гости получают заказы быстрее.",
-            "Вы решили ничего не менять. Некоторые гости больше не возвращаются.",
-        ][ix]
-    elif step==3:
-        text=[
-            "Аренда и ремонт стоили 27 000 ₽. Кофейня открылась вовремя.",
-            "Новый холодильник стоил 75 000 ₽. Кофейня работает без перерыва.",
-            "Закрылись на день. Списали продуктов на 18 000 ₽ и потеряли часть продаж.",
-        ][ix]
-    elif step==4:
-        text=[
-            "Второй бариста обойдётся в 38 000 ₽ в месяц. Очередь сокращается.",
-            "Предзаказ обошёлся в 25 000 ₽ на запуск. Гости забирают кофе быстрее.",
-            "Сократили часы работы. Экономия — 12 000 ₽ в месяц, но продаж может стать меньше.",
-            "Бариста работает полдня. Экономия — 36 000 ₽ в месяц, очередь длиннее.",
-        ][ix]
+        return (f"☕ <b>Меню готово</b>\n\n{PRODUCTS[g['product']]['name']}. "
+                f"Разовые вложения: {fmt(g['investments'])}.\n"
+                f"💰 На счёте: {fmt(g['cash'])}")
+    m=g["monthly"][-1]
+    previous=g["monthly"][-2] if len(g["monthly"])>1 else None
+    contribution=m["revenue"]-m["variable"]
+    if step==1:
+        details=(f"🧮 ({fmt(m['price'])} − {fmt(m['cogs_per'])}) × {m['orders']} = "
+                 f"{fmt(contribution)} маржинального дохода.\n"
+                 f"После аренды, зарплат и других постоянных расходов ({fmt(m['fixed'])}) "
+                 f"прибыль: <b>{fmt(m['profit'])}</b>.")
     else:
-        text=[
-            "Реклама появилась рядом с кофейней. Новые гости заметили вывеску.",
-            "В офисах по соседству раздали купоны на кофе.",
-            "Постоянным гостям отправили SMS с купоном.",
-            "Дополнительную рекламу не запускали. Деньги остались на счёте.",
-            "В городе появилась большая рекламная кампания кофейни.",
-        ][ix]
-    if step==0:
-        pulse=f"💰 На счёте: {fmt(g['cash'])}"
-    else:
-        row=g["monthly"][-1]
-        pulse=(f"📊 Месяц {row['month']}: {row['orders']} чеков · "
-               f"прибыль {fmt(row['profit'])}\n"
-               f"💰 На счёте: {fmt(g['cash'])}")
-    return f"☕ <b>{'Открытие' if step==0 else 'Что произошло'}</b>\n\n{text}\n\n{pulse}"
-
-
+        changeOrders=m["orders"]-previous["orders"]
+        changeProfit=m["profit"]-previous["profit"]
+        sign1="+" if changeOrders>0 else ""
+        sign2="+" if changeProfit>0 else ""
+        details=(f"📊 Продажи: {m['orders']} чеков ({sign1}{changeOrders} к прошлому месяцу).\n"
+                 f"Прибыль: <b>{fmt(m['profit'])}</b> (изменение {sign2}{fmt(changeProfit)}).")
+        if step==2 and g.get("coffee_growth_daily"):
+            details=(f"📈 Клуб даёт +10 потенциальных заказов в день (+240 в месяц).\n"
+                     + details)
+    return (f"☕ <b>Что произошло</b>\n\n{note}\n\n"
+            f"{details}\n💰 На счёте: {fmt(g['cash'])}.\n"
+            "<i>Расшифровка расходов — /stats</i>")
 def stats(g):
     """Optional, detailed ledger. Keep it out of the story chat."""
     product=PRODUCTS[g["product"]] if g["product"]>=0 else None
