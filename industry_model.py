@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 SCENARIOS = json.loads(Path(__file__).with_name("sector_scenarios.json").read_text(encoding="utf-8"))
-MODEL_VERSION = 2
+MODEL_VERSION = 3
 
 def money(value):
     value=int(round(value))
@@ -73,7 +73,7 @@ def options(g):
     if turn==1: return [f"Указать цену {money(v)}" for v in price_values(g)]
     if turn==2: return [a["label"] for a in sc["service"]]
     if turn==3: return [a["label"] for a in sc["crisisActions"]]
-    if turn==4: return [a["label"] for a in sc["teamActions"]]
+    if turn==4: return [a["label"] for a in sc["customerActions"]]
     if turn==5: return [a["label"] for a in sc["campaigns"]]
     return []
 
@@ -100,8 +100,8 @@ def scene(g):
     if turn==4:
         recent=g.get("industry_crisis_note","")
         bridge=f"{recent} " if recent else ""
-        return ("Следующий этап роста","Как улучшите процессы?",
-                f"{bridge}{sc['team']}")
+        return ("Сообщение от клиента","Что Вы ответите?",
+                f"{bridge}{sc['customerCase']}")
     if turn==5:
         context=g.get("industry_team_note","")
         bridge=f"{context} " if context else ""
@@ -222,10 +222,12 @@ def apply(g,index):
         record(g,label,note,"resilience",index==2)
         operating_month(g)
     elif turn==4:
-        action=cfg(g)["teamActions"][index]
+        action=cfg(g)["customerActions"][index]
         note=apply_effect(g,action)
+        g["industry_recurring_orders"]+=g["industry_extra_orders"]
+        g["industry_extra_orders"]=0
         g["industry_team_note"]=note
-        record(g,label,note,"team",index==3)
+        record(g,label,note,"customers",index==3)
         operating_month(g)
     elif turn==5:
         action=cfg(g)["campaigns"][index]
