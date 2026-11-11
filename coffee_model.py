@@ -361,6 +361,7 @@ def stats(g):
         "<b>Себестоимость одного чека</b>",
         item_lines(g["coffee_costs"]),
         f"Всего за {m['orders']} чеков: −{fmt(m['variable'])}",
+        f"<b>Маржинальный доход: {m['orders']} × ({fmt(m['price'])} − {fmt(m['cogs_per'])}) = {fmt(m['revenue']-m['variable'])}</b>",
         "",
         "<b>Постоянные расходы</b>",
         item_lines(m["fixed_items"]),
@@ -370,7 +371,8 @@ def stats(g):
         lines.extend(["","<b>Акции и продвижение</b>",item_lines(m["cost_items"])])
     lines.extend([
         "",
-        f"<b>Результат месяца: {fmt(m['profit'])}</b>",
+        f"Расчёт прибыли: {fmt(m['revenue']-m['variable'])} − {fmt(m['fixed'])} − {fmt(m['marketing'])} = {fmt(m['profit'])}",
+        f"<b>Прибыль месяца: {fmt(m['profit'])}</b>",
         f"На счёте: {fmt(g['cash'])}",
         "",
         f"Разовые вложения в оборудование за игру: {fmt(g['investments'])}",
