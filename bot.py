@@ -1326,33 +1326,139 @@ def scene(g):
     return industry_model.scene(g)
 
 def apply_action(g,index):
+    """Apply one decision and retain numerical evidence for personalized feedback."""
+    prev=g["monthly"][-1].copy() if g.get("monthly") else None
+    trust_before=g["trust"]
+    capex_before=g["investments"]
+    crisis_before=g["crisis_expense"]
     if g["business"]=="coffee":
         coffee_model.apply(g,index)
         coffee_model.reconcile(g)
     else:
         industry_model.apply(g,index)
         industry_model.reconcile(g)
+    h=g["history"][-1]
+    h["choice_index"]=index
+    h["trust_delta"]=g["trust"]-trust_before
+    h["investment_delta"]=g["investments"]-capex_before
+    h["crisis_loss_delta"]=g["crisis_expense"]-crisis_before
+    if prev is not None and g["monthly"]:
+        now=g["monthly"][-1]
+        h["orders_delta"]=now["orders"]-prev["orders"]
+        h["profit_delta"]=now["profit"]-prev["profit"]
+        h["current_month_profit"]=now["profit"]
+    elif g["monthly"]:
+        h["current_month_profit"]=g["monthly"][-1]["profit"]
+
+def decision_signal_v11(g):
+    """Supportive acknowledgement backed by the measured outcome, never automatic praise."""
+    h=g["history"][-1]
+    if g["stage"]==1:
+        return "✅ Первый шаг сделан: предложение выбрано, смета запуска известна."
+    if g["stage"]==2:
+        if g["monthly"][-1]["profit"]>0:
+            return "✅ Хороший старт: первый месяц уже покрывает постоянные расходы."
+        return "💡 Первые продажи есть. Теперь можно проверить, как увеличить их доходность."
+    change=h.get("profit_delta",0)
+    trust=h.get("trust_delta",0)
+    current=h.get("current_month_profit",0)
+    if h.get("risky") and trust<0:
+        return "🟡 Есть последствия для доверия. В следующем решении можно исправить впечатление."
+    if change>0:
+        return ("✅ Есть прогресс: бизнес стал прибыльнее, чем месяц назад."
+                if current>=0 else
+                "📈 Убыток сократился — направление стало лучше, хотя прибыль ещё не положительная.")
+    if trust>0 and change<=0:
+        return "💬 Клиенты стали доверять больше. Теперь важно проверить, окупятся ли вложения."
+    if current>0:
+        return "🟢 Бизнес остаётся в плюсе. Не каждое решение должно сразу ускорять рост."
+    return "💡 Результат пока слабее прошлого месяца. Зато видно, что стоит пересчитать."
+
+def personal_review_v11(g):
+    """Anchor strengths, risks and study materials to actual recorded player decisions."""
+    history=g["history"]
+    fmt=rub
+    measured=[h for h in history if h.get("profit_delta") is not None]
+    positive=[h for h in measured if h["profit_delta"]>0 and not h.get("risky")]
+    meaningful=[h for h in positive if h["stage"] in (3,5,6)]
+    top=max(meaningful or positive,key=lambda h:h["profit_delta"]) if positive else None
+    if top:
+        strength=(f"После «{top['choice']}» прибыль месяца выросла на "
+                  f"{fmt(top['profit_delta'])} и продажи изменились на "
+                  f"{top.get('orders_delta',0):+d}. У Вас получается находить работающие решения.")
+        strong_dimension=top.get("dimension","growth")
+    elif g["monthly"][0]["profit"]>0:
+        strength=(f"С ценой «{history[1]['choice']}» первый месяц дал "
+                  f"{fmt(g['monthly'][0]['profit'])} прибыли после постоянных расходов. "
+                  "Вы сохранили положительную экономику на старте.")
+        strong_dimension="finance"
+    else:
+        strength=(f"Вы проверили предложение «{history[0]['choice']}» на пяти учебных месяцах. "
+                  "Теперь есть конкретные цифры, чтобы выбрать следующий тест.")
+        strong_dimension="strategy"
+
+    risk_choices=[h for h in measured if h.get("risky") and h.get("trust_delta",0)<0]
+    declining=[h for h in measured if h["profit_delta"]<0]
+    missed=max(risk_choices,key=lambda h:abs(h.get("trust_delta",0))) if risk_choices else (
+        min(declining,key=lambda h:h["profit_delta"]) if declining else None)
+    if missed:
+        if missed.get("risky") and missed.get("trust_delta",0)<0:
+            weakness=(f"После «{missed['choice']}» доверие изменилось на "
+                      f"{missed['trust_delta']:+d}. Проверьте, как ответ клиенту влияет "
+                      "на повторные покупки.")
+        else:
+            weakness=(f"После «{missed['choice']}» прибыль месяца снизилась на "
+                      f"{fmt(abs(missed['profit_delta']))}. Сравните новые затраты "
+                      "с дополнительным маржинальным доходом.")
+        weak_dimension=missed.get("dimension","finance")
+    elif g["monthly"][-1]["profit"]<=0:
+        weakness=(f"В последнем месяце прибыль составила "
+                  f"{fmt(g['monthly'][-1]['profit'])}. Начните с цены, себестоимости "
+                  "и постоянных расходов, прежде чем расширяться.")
+        weak_dimension="finance"
+    else:
+        last=history[-1]
+        weakness=(f"На следующем этапе проверьте альтернативу решению "
+                  f"«{last['choice']}» на небольшом бюджете и сравните прибыль на чек.")
+        weak_dimension="growth"
+
+    def course_for(d):
+        return {"customers":"negotiation","resilience":"plan","growth":"growth",
+                "marketing":"growth","finance":"plan","team":"agents",
+                "strategy":"plan"}.get(d,"plan")
+    first=course_for(weak_dimension)
+    second=course_for(strong_dimension)
+    if second==first:
+        second="plan" if first!="plan" else "growth"
+    reasons=[
+        (first,f"Работа над зоной роста: «{(missed or history[-1])['choice']}»."),
+        (second,f"Развитие сильной стороны, показанной в истории: «{(top or history[1])['choice']}»."),
+    ]
+    return strength,weakness,reasons
+
 
 def final_messages_v8(g):
-    """Short ending for all eight stories; detail remains in /stats and /profile."""
-    title,lead,actions=final_status_v9(g)
+    """A personal debrief: numeric evidence, a practical next step, matched learning."""
+    title,lead,_=final_status_v9(g)
     total=sum(m["profit"] for m in g["monthly"])-g.get("crisis_expense",0)
-    style,strong,improve,_=profile_v8(g)
-    fmt=coffee_model.fmt if g["business"]=="coffee" else industry_model.money
+    style,_,_,_=profile_v8(g)
     name=sector(g)["name"]
+    strength,weakness,courses=personal_review_v11(g)
     intro=(
         f"🏁 <b>{esc(name)}. Финал истории</b>\n\n"
         f"<b>{esc(title)}</b>\n{esc(lead)}\n\n"
-        f"💰 На счёте: {fmt(g['cash'])}\n"
-        f"📈 Результат пяти месяцев с учётом разовых потерь: {fmt(total)}\n"
-        f"🧭 Ваш стиль: {esc(style)}\n\n"
-        f"🎯 {esc(actions[0])}\n\n"
-        "Расходы по статьям — в /stats. Ваши решения — в /profile."
+        f"💰 На счёте: {rub(g['cash'])}\n"
+        f"📈 Результат пяти месяцев с учётом разовых потерь: {rub(total)}\n\n"
+        f"✅ <b>Ваша сильная сторона</b>\n{esc(strength)}\n\n"
+        f"🎯 <b>Что улучшить</b>\n{esc(weakness)}\n\n"
+        "Детальная экономика — /stats. Все решения — /profile."
     )
-    course_lines=["📚 <b>Что поможет в реальном бизнесе</b>"]
-    for key in picks_v8(g)[:2]:
+    course_lines=["📚 <b>Два материала по Вашим решениям</b>"]
+    for key,reason in courses:
+        if key not in COURSE_V8:continue
         course_name,url=COURSE_V8[key]
-        course_lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(course_name)}</a>")
+        course_lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(course_name)}</a>\n"
+                            f"  <i>{esc(reason)}</i>")
     course_lines.extend([
         f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курс+ — 100+ курсов и подкастов</a>",
         f"🎁 <b>Скидка 20% на весь платный контент Альфа-Курса</b> "
@@ -1365,7 +1471,7 @@ def load_games():
     try:
         if SAVE.exists():
             data = json.loads(SAVE.read_text(encoding="utf-8"))
-            return {int(k): v for k, v in data.items() if v.get("version")==VERSION and ((v.get("business")=="coffee" and v.get("coffee_story_version")==3) or (v.get("business") in industry_model.SCENARIOS and v.get("industry_story_version")==industry_model.MODEL_VERSION))}
+            return {int(k): v for k, v in data.items() if v.get("version")==VERSION and ((v.get("business")=="coffee" and v.get("coffee_story_version")==4) or (v.get("business") in industry_model.SCENARIOS and v.get("industry_story_version")==industry_model.MODEL_VERSION))}
     except Exception:
         LOG.exception("Cannot read saved games")
     return {}
@@ -1385,7 +1491,7 @@ def case_intro(g):
     return (
         f"{icon} <b>Ваш кейс: {esc(name)}</b>\n\n"
         "Впереди <b>6 решений</b> из жизни предпринимателя: выбор продукта и цены, "
-        "развитие продаж, неожиданный кризис, организация работы и продвижение.\n\n"
+        "развитие продаж, неожиданный кризис, общение с клиентом и продвижение.\n\n"
         f"💰 <b>Стартовый бюджет:</b> {rub(g['capital'])}\n"
         f"🏠 Постоянные расходы: {rub(g['fixed'])}/месяц\n"
         f"⚙️ Возможности команды: до {g['capacity']} {esc(unit)} в месяц\n"
@@ -1639,9 +1745,9 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         save_games(games)
         note = g["history"][-1]["consequence"]
         if g["business"]=="coffee":
-            outcome=coffee_model.story_feedback(g)
+            outcome=coffee_model.story_feedback(g) + "\n" + decision_signal_v11(g)
         elif g["business"] in industry_model.SCENARIOS:
-            outcome=industry_model.story_feedback(g)
+            outcome=industry_model.story_feedback(g) + "\n" + decision_signal_v11(g)
         elif g["monthly"]:
             last = g["monthly"][-1]
             outcome = (f"🎬 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n"
