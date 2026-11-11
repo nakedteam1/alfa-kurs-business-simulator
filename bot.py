@@ -1243,7 +1243,7 @@ def final_status_v9(g):
     if g["cash"] <= 0 or available < -g["capital"]*.15:
         return ("🔴 Бизнес закрылся",
                 "У вас не получилось удержать бизнес на плаву. Это игра — можно попробовать другую стратегию.",
-                ["Вернитесь к наиболее затратным решениям и проверь, какие из них не окупились.",
+                ["Вернитесь к наиболее затратным решениям и проверьте, какие из них не окупились.",
                  "Создайте финансовый резерв до масштабирования.",
                  "В новом прохождении проверьте спрос и маржу, прежде чем тратить большой бюджет."])
     if total < 0 or available < g["capital"]*.35 or g["trust"]<35:
@@ -1252,8 +1252,8 @@ def final_status_v9(g):
                 ["Найдите самое убыточное решение и пересчитайте его последствия.",
                  "Не увеличивайте расходы, пока не улучшится экономика заказа.",
                  "Укрепите клиентский опыт и сохраните деньги на непредвиденное."])
-    return ("🟢 Бизнес устоял",
-            "Отлично! Вы провели бизнес через несколько сложных решений и сохранили основу для развития.",
+    return ("🟢 Бизнес растёт",
+            "Ваши решения помогли сохранить бизнес и выйти на положительный результат за пять месяцев.",
             ["Сохраните финансовый запас и не путайте деньги на счёте с прибылью.",
              "Найдите один проверенный способ роста и масштабируйте постепенно.",
              "Следите за качеством сервиса и спросом после каждого изменения."])
@@ -1365,7 +1365,7 @@ def load_games():
     try:
         if SAVE.exists():
             data = json.loads(SAVE.read_text(encoding="utf-8"))
-            return {int(k): v for k, v in data.items() if v.get("version")==VERSION and ((v.get("business")=="coffee" and v.get("coffee_story_version")==2) or (v.get("business") in industry_model.SCENARIOS and v.get("industry_story_version")==industry_model.MODEL_VERSION))}
+            return {int(k): v for k, v in data.items() if v.get("version")==VERSION and ((v.get("business")=="coffee" and v.get("coffee_story_version")==3) or (v.get("business") in industry_model.SCENARIOS and v.get("industry_story_version")==industry_model.MODEL_VERSION))}
     except Exception:
         LOG.exception("Cannot read saved games")
     return {}
@@ -1375,6 +1375,25 @@ def save_games(games):
     tmp = SAVE.with_suffix(".tmp")
     tmp.write_text(json.dumps({str(k): v for k, v in games.items()}, ensure_ascii=True, indent=2), encoding="utf-8")
     tmp.replace(SAVE)
+
+
+def case_intro(g):
+    """Case briefing: initial cash and changing metrics, before the first decision."""
+    icon=sector(g)["icon"]
+    name=sector(g)["name"]
+    unit=UNIT_FORMS[g["business"]][2]
+    return (
+        f"{icon} <b>Ваш кейс: {esc(name)}</b>\n\n"
+        "Впереди <b>6 решений</b> из жизни предпринимателя: выбор продукта и цены, "
+        "развитие продаж, неожиданный кризис, организация работы и продвижение.\n\n"
+        f"💰 <b>Стартовый бюджет:</b> {rub(g['capital'])}\n"
+        f"🏠 Постоянные расходы: {rub(g['fixed'])}/месяц\n"
+        f"⚙️ Возможности команды: до {g['capacity']} {esc(unit)} в месяц\n"
+        f"🤝 Доверие клиентов: {g['trust']}/95\n\n"
+        "После каждого выбора будут меняться продажи, прибыль, остаток денег и доверие. "
+        "Вы увидите разницу с предыдущим месяцем.\n\n"
+        "🧾 В /stats — подробная смета. Все суммы условные, для обучения."
+    )
 
 
 async def send_scene(message, g):
@@ -1572,6 +1591,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         g = create_game(uid, mode, key)
         games[uid] = g
         save_games(games)
+        await q.message.reply_text(case_intro(g), parse_mode=ParseMode.HTML)
         await send_scene(q.message, g)
     elif data == "continue":
         if g and not g["finished"]:
@@ -1670,7 +1690,7 @@ def deepcheck_v9():
                 for stage in range(ROUNDS):
                     assert g["stage"]==stage
                     msg=scene_text(g)
-                    assert "Решение" in msg and "из 6" in msg
+                    assert "Эпизод" in msg and "/6" in msg
                     choices=stage_choices(g)
                     assert len(choices)>=3 and all(not info for _,info in choices)
                     apply_action(g,seed % len(choices))
@@ -1741,6 +1761,27 @@ def smokecheck_v8():
             assert game["finished"] and len(game["monthly"])==5
             assert all(len(part)<4096 for part in final_messages_v8(game))
             assert graphic_v8(game).getbuffer().nbytes>2000
+    coffee=create_game(0,"new","coffee")
+    assert "Стартовый бюджет" in case_intro(coffee)
+    apply_action(coffee,1)  # "Кофе + завтрак"
+    apply_action(coffee,1)  # 390 рублей
+    first=coffee["monthly"][-1]
+    assert first["price"]==390 and first["cogs_per"]==150
+    assert first["orders"]==620
+    assert first["revenue"]-first["variable"]==148800
+    assert first["profit"]==148800-145000==3800
+    apply_action(coffee,1)  # клуб: +10 потенциальных заказов в день
+    second=coffee["monthly"][-1]
+    assert second["demand_extra"]==240
+    assert second["orders"]>first["orders"]
+    assert second["profit"]>first["profit"]
+    assert coffee["cash"]==coffee["capital"]-coffee["investments"]+sum(m["profit"] for m in coffee["monthly"])
+    for sector in BUSINESSES:
+        test=create_game(0,"new",sector)
+        for choice in (1,1,1,1,1,2):
+            apply_action(test,choice)
+        assert sum(row["profit"] for row in test["monthly"])-test["crisis_expense"]>0,sector
+    LOG.info("Financial clarity checks passed: breakfast 148800 contribution vs 3800 profit; 10/day loyalty; growth results.")
     LOG.info("Eight-industry MVP check passed: 96 end-to-end games plus pricing cases.")
 
 def audit_all_industries():
