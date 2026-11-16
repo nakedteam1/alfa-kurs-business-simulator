@@ -408,7 +408,7 @@ def graphic_v8(g):
     regular,bold,large=font(24),font(30),font(45)
     d.rounded_rectangle((26,26,W-26,H-26),radius=30,fill="#20242d")
     d.text((58,48),"АЛЬФА-КУРС  /  БИЗНЕС-СИМУЛЯТОР",font=regular,fill="#c4c9d5")
-    d.text((58,96),f"Ваш бизнес · {sector(g)['name']}",font=bold,fill="#ffffff")
+    d.text((58,96),f"Бизнес · {sector(g)['name']}",font=bold,fill="#ffffff")
     d.line((58,162,900,162),fill="#464b58",width=2)
     d.text((58,188),"ДЕНЬГИ НА СЧЁТЕ",font=regular,fill="#b8c0ce")
     d.text((58,228),rub(g["cash"]),font=large,fill="#ffffff" if g["cash"]>=0 else "#ff767b")
@@ -939,15 +939,17 @@ def final_text(g):
 
 def intro_keyboard():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("🚀 Открываю первый бизнес", callback_data="mode:new")],
-        [InlineKeyboardButton("📈 Уже управляю бизнесом", callback_data="mode:owner")],
+        [InlineKeyboardButton("Планирую открыть бизнес", callback_data="mode:new")],
+        [InlineKeyboardButton("Уже управляю бизнесом", callback_data="mode:owner")],
     ])
 
 
 def industry_keyboard():
-    items = list(BUSINESSES.items()); rows = []
-    for i in range(0, len(items), 2):
-        rows.append([InlineKeyboardButton(f"{b['icon']} {b['name']}", callback_data=f"biz:{key}") for key, b in items[i:i+2]])
+    items=list(BUSINESSES.items())
+    rows=[]
+    for i in range(0,len(items),2):
+        rows.append([InlineKeyboardButton(b["name"],callback_data=f"biz:{key}")
+                     for key,b in items[i:i+2]])
     return InlineKeyboardMarkup(rows)
 
 
@@ -964,10 +966,10 @@ def choice_keyboard(g):
 
 def final_keyboard(g):
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📚 Каталог Альфа-Курса", url=tracked_url(CATALOG, g))],
-        [InlineKeyboardButton("✨ Материалы Курс+", url=tracked_url(PLUS_CATALOG, g))],
-        [InlineKeyboardButton("🎁 Как использовать бонус", callback_data="promo")],
-        [InlineKeyboardButton("🔄 Новый бизнес", callback_data="reset")],
+        [InlineKeyboardButton("Каталог курсов",url=tracked_url(CATALOG,g))],
+        [InlineKeyboardButton("Курсы по подписке Курс+",url=tracked_url(PLUS_CATALOG,g))],
+        [InlineKeyboardButton("Условия скидки 20%",callback_data="promo")],
+        [InlineKeyboardButton("Начать новую игру",callback_data="reset")],
     ])
 
 
@@ -1230,33 +1232,35 @@ def scene(g):
 
 def scene_text(g):
     label,title,body=scene(g)
-    if g["business"] in BUSINESSES:
-        return (f"{sector(g)['icon']} <b>Эпизод {g['stage']+1}/6 · {esc(label)}</b>\n\n"
-                f"{esc(body)}\n\n<b>{esc(title)}</b>")
-    return (f"{sector(g)['icon']} <b>Эпизод {g['stage']+1}/6 · {esc(label)}</b>\n\n"
+    return (f"<b>Эпизод {g['stage']+1}/6</b>\n"
+            f"<b>{esc(label)}</b>\n\n"
             f"{esc(body)}\n\n<b>{esc(title)}</b>")
 
 
 def final_status_v9(g):
     total=sum(x["profit"] for x in g["monthly"])-g.get("crisis_expense",0)
     available=g["cash"]-g["debt"]
-    if g["cash"] <= 0 or available < -g["capital"]*.15:
-        return ("🔴 Бизнес закрылся",
-                "У вас не получилось удержать бизнес на плаву. Это игра — можно попробовать другую стратегию.",
-                ["Вернитесь к наиболее затратным решениям и проверьте, какие из них не окупились.",
-                 "Создайте финансовый резерв до масштабирования.",
-                 "В новом прохождении проверьте спрос и маржу, прежде чем тратить большой бюджет."])
-    if total < 0 or available < g["capital"]*.35 or g["trust"]<35:
-        return ("🟠 Бизнес на грани",
-                "Бизнес продолжает работать, но запас прочности невелик. Ещё один сложный месяц может поставить его под угрозу.",
-                ["Найдите самое убыточное решение и пересчитайте его последствия.",
-                 "Не увеличивайте расходы, пока не улучшится экономика заказа.",
-                 "Укрепите клиентский опыт и сохраните деньги на непредвиденное."])
-    return ("🟢 Бизнес растёт",
-            "Ваши решения помогли сохранить бизнес и выйти на положительный результат за пять месяцев.",
-            ["Сохраните финансовый запас и не путайте деньги на счёте с прибылью.",
-             "Найдите один проверенный способ роста и масштабируйте постепенно.",
-             "Следите за качеством сервиса и спросом после каждого изменения."])
+    if g["cash"]<=0 or available < -g["capital"]*.15:
+        return ("Бизнес закрылся",
+                "По итогам игры денег на дальнейшую работу не осталось. "
+                "Посмотрите, какие решения повлияли на расходы и продажи.",
+                ["Сравните расходы с доходом от продаж.",
+                 "Перед новым вложением оцените запас денег.",
+                 "Проверьте, сколько заказов бизнес способен выполнить."])
+    if total<0 or available<g["capital"]*.35 or g["trust"]<35:
+        return ("Бизнесу нужен запас прочности",
+                "Бизнес продолжает работать. При текущих расходах и продажах "
+                "стоит укрепить финансовый запас.",
+                ["Посмотрите, после какого решения прибыль снизилась.",
+                 "Сравните дополнительные расходы с прибылью от новых заказов.",
+                 "Проверьте, какие действия помогают клиентам возвращаться."])
+    return ("Бизнес растёт",
+            "По итогам игры бизнес получил положительный результат. "
+            "Посмотрите, какие решения помогли его сохранить.",
+            ["Сравните изменения прибыли и денег на счёте.",
+             "Проверьте, какой способ роста принёс больше заказов.",
+             "Следите, успевает ли команда обслуживать новых клиентов."])
+
 
 def final_messages_v8(g):
     name,lead,actions=final_status_v9(g)
@@ -1484,21 +1488,20 @@ def save_games(games):
 
 
 def case_intro(g):
-    """Case briefing: initial cash and changing metrics, before the first decision."""
-    icon=sector(g)["icon"]
+    """Give the player the numbers and the rules before the first choice."""
     name=sector(g)["name"]
     unit=UNIT_FORMS[g["business"]][2]
     return (
-        f"{icon} <b>Ваш кейс: {esc(name)}</b>\n\n"
-        "Впереди <b>6 решений</b> из жизни предпринимателя: выбор продукта и цены, "
-        "развитие продаж, неожиданный кризис, общение с клиентом и продвижение.\n\n"
-        f"💰 <b>Стартовый бюджет:</b> {rub(g['capital'])}\n"
-        f"🏠 Постоянные расходы: {rub(g['fixed'])}/месяц\n"
-        f"⚙️ Возможности команды: до {g['capacity']} {esc(unit)} в месяц\n"
-        f"🤝 Доверие клиентов: {g['trust']}/95\n\n"
-        "После каждого выбора будут меняться продажи, прибыль, остаток денег и доверие. "
-        "Вы увидите разницу с предыдущим месяцем.\n\n"
-        "🧾 В /stats — подробная смета. Все суммы условные, для обучения."
+        f"<b>Кейс «{esc(name)}»</b>\n\n"
+        "Впереди шесть решений: выберите продукт и цену, найдите способ увеличить продажи, "
+        "справьтесь с неожиданной ситуацией, ответьте клиенту и выберите продвижение.\n\n"
+        f"<b>Деньги на старте</b> — {rub(g['capital'])}\n"
+        f"<b>Постоянные расходы</b> — {rub(g['fixed'])} в месяц\n"
+        f"<b>Возможности бизнеса</b> — до {g['capacity']} {esc(unit)} в месяц\n"
+        f"<b>Доверие клиентов</b> — {g['trust']} из 95\n\n"
+        "Решения повлияют на спрос, продажи, прибыль и деньги на счёте. "
+        "После каждого месяца покажем, что изменилось.\n\n"
+        "Подробные расчёты — /stats. Все суммы и изменения спроса условные."
     )
 
 
@@ -1604,11 +1607,12 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def welcome(message):
     await message.reply_text(
-        "🎮 <b>Ваш бизнес. Ваши решения.</b>\n\n"
-        "Шесть ситуаций из жизни предпринимателя. "
-        "Вы принимаете решения — история меняется.\n\n"
-        "☕ Начнём? Вы уже управляете бизнесом или только планируете открыть?",
-        parse_mode=ParseMode.HTML, reply_markup=intro_keyboard())
+        "<b>Бизнес-симулятор Альфа-Курса</b>\n\n"
+        "Попробуйте управлять бизнесом в шести ситуациях. "
+        "Посмотрите, как решения влияют на продажи, расходы и прибыль.\n\n"
+        "Вы уже управляете бизнесом или пока планируете открыть своё дело?",
+        parse_mode=ParseMode.HTML,reply_markup=intro_keyboard())
+
 
 async def newgame(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await welcome(update.effective_message)
