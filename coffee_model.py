@@ -335,12 +335,12 @@ def story_feedback(g):
     else:
         change_orders=m["orders"]-previous["orders"]
         change_profit=m["profit"]-previous["profit"]
-        orders_note=(f"на {change_orders} больше" if change_orders>0 else
-                     f"на {abs(change_orders)} меньше" if change_orders<0 else "столько же")
+        orders_note=(f"на {change_orders} больше, чем месяц назад" if change_orders>0 else
+                     f"на {abs(change_orders)} меньше, чем месяц назад" if change_orders<0 else "столько же, сколько месяц назад")
         profit_note=(f"выросла на {fmt(change_profit)}" if change_profit>0 else
                      f"снизилась на {fmt(abs(change_profit))}" if change_profit<0 else
                      "не изменилась")
-        details=(f"Продажи: {m['orders']} чеков ({orders_note}, чем месяц назад).\n"
+        details=(f"Продажи: {m['orders']} чеков ({orders_note}).\n"
                  f"Прибыль: <b>{fmt(m['profit'])}</b> ({profit_note}).")
         if step==2 and g.get("coffee_growth_daily"):
             details=("Клуб постоянных гостей: 10 дополнительных потенциальных заказов в день, "
