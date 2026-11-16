@@ -14,6 +14,7 @@
 | [sector_scenarios.json](sector_scenarios.json) | Сценарные данные ещё семи отраслей |
 | [industry_model.py](industry_model.py) | Игровая и финансовая логика семи отраслей |
 | [COFFEE_ECONOMICS_MVP.md](COFFEE_ECONOMICS_MVP.md) | Учебная экономика кофейни и описание допущений |
+| [EDITORIAL_GUIDE_FOR_SIMULATOR.md](EDITORIAL_GUIDE_FOR_SIMULATOR.md) | Короткий редакционный чек-лист по редполитике Альфа-Курса и ToV «Заботливый Мудрец» |
 | [requirements.txt](requirements.txt) | Зависимости локального Python-прототипа |
 
 ## Игровой путь
