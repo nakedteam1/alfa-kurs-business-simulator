@@ -57,7 +57,7 @@ COURSES = {
 # All monetary amounts and demand assumptions below are game inputs.
 BUSINESSES = {
     "coffee": {
-        "icon": "☕", "name": "Кофейня", "story": "Ваша первая кофейня на оживлённой улице. Аренда подписана, оборудование уже стоит.",
+        "icon": "", "name": "Кофейня", "story": "Ваша первая кофейня на оживлённой улице. Аренда подписана, оборудование уже стоит.",
         "owner": "Вы управляете кофейней и собираетесь перезапустить самое важное предложение.",
         "unit": "чеков", "customer": "гость", "fixed": 140000, "demand": 610, "capacity": 760, "capital": 530000,
         "good": "Вкусно и быстро. Забегу ещё перед работой!", "mixed": "Вкусно, но не всегда успеваю заказать до работы.",
@@ -69,7 +69,7 @@ BUSINESSES = {
         ],
     },
     "shop": {
-        "icon": "👕", "name": "Магазин одежды", "story": "Вы открыли небольшую точку и страницу магазина. Первая партия товара уже на складе.",
+        "icon": "", "name": "Магазин одежды", "story": "Вы открыли небольшую точку и страницу магазина. Первая партия товара уже на складе.",
         "owner": "Ваш магазин одежды работает, но вы решили переосмыслить ассортимент и экономику.",
         "unit": "покупок", "customer": "покупатель", "fixed": 158000, "demand": 155, "capacity": 220, "capital": 620000,
         "good": "Наконец-то нашёл вещи, которые действительно буду носить.", "mixed": "Всё нравится, но выбор размеров не всегда большой.",
@@ -81,7 +81,7 @@ BUSINESSES = {
         ],
     },
     "beauty": {
-        "icon": "💇", "name": "Студия красоты", "story": "Вы арендовали студию и собрали первых мастеров. Календарь записей только начал заполняться.",
+        "icon": "", "name": "Студия красоты", "story": "Вы арендовали студию и собрали первых мастеров. Календарь записей только начал заполняться.",
         "owner": "У вас уже есть студия; вы перезапускаете ключевую услугу, чтобы улучшить прибыльность.",
         "unit": "визитов", "customer": "клиент", "fixed": 147000, "demand": 155, "capacity": 190, "capital": 490000,
         "good": "Удобно записаться, и мастер сделал именно то, что я хотела.", "mixed": "Запись удобная, но пришлось немного подождать.",
@@ -93,7 +93,7 @@ BUSINESSES = {
         ],
     },
     "ecom": {
-        "icon": "📦", "name": "Интернет-магазин", "story": "Сайт готов, коробки ждут отправки, и вы скоро получите первые заказы.",
+        "icon": "", "name": "Интернет-магазин", "story": "Сайт готов, коробки ждут отправки, и вы скоро получите первые заказы.",
         "owner": "Вы управляете интернет-магазином и меняете главную товарную линейку.",
         "unit": "заказов", "customer": "покупатель", "fixed": 87000, "demand": 145, "capacity": 220, "capital": 510000,
         "good": "Упаковка аккуратная, доставили быстро — советую!", "mixed": "Товар хороший, но доставку хотелось бы быстрее.",
@@ -105,7 +105,7 @@ BUSINESSES = {
         ],
     },
     "school": {
-        "icon": "🎓", "name": "Онлайн-школа", "story": "Вы собрали первую программу и ждёте первых учеников. Эксперты готовы проводить занятия.",
+        "icon": "", "name": "Онлайн-школа", "story": "Вы собрали первую программу и ждёте первых учеников. Эксперты готовы проводить занятия.",
         "owner": "Ваша школа уже обучает людей; теперь вы обновляете основной образовательный продукт.",
         "unit": "оплат", "customer": "ученик", "fixed": 115000, "demand": 65, "capacity": 86, "capital": 465000,
         "good": "Уроки полезные, смог сразу применить знания.", "mixed": "Материал хороший, но хочется больше обратной связи.",
@@ -117,7 +117,7 @@ BUSINESSES = {
         ],
     },
     "agency": {
-        "icon": "💻", "name": "Digital-агентство", "story": "Вы собрали небольшую команду, и теперь нужно превратить первые переговоры в оплаченные проекты.",
+        "icon": "", "name": "Digital-агентство", "story": "Вы собрали небольшую команду, и теперь нужно превратить первые переговоры в оплаченные проекты.",
         "owner": "Агентство работает, но вы заново выбираете главное предложение для клиентов.",
         "unit": "контрактов", "customer": "заказчик", "fixed": 87000, "demand": 7, "capacity": 10, "capital": 460000,
         "good": "Команда не просто делает задачи, а думает о результате.", "mixed": "Сильная идея, но согласования заняли больше времени, чем ожидали.",
@@ -129,7 +129,7 @@ BUSINESSES = {
         ],
     },
     "food": {
-        "icon": "🍕", "name": "Доставка еды", "story": "Кухня готова принимать заказы, в приложении уже появились первые просмотры меню.",
+        "icon": "", "name": "Доставка еды", "story": "Кухня готова принимать заказы, в приложении уже появились первые просмотры меню.",
         "owner": "Ваша доставка еды работает; вы тестируете новую основу меню.",
         "unit": "доставок", "customer": "гость", "fixed": 178000, "demand": 950, "capacity": 1150, "capital": 570000,
         "good": "Привезли горячим и вовремя — закажу снова.", "mixed": "Вкусно, но на ужин пришлось подождать.",
@@ -141,7 +141,7 @@ BUSINESSES = {
         ],
     },
     "app": {
-        "icon": "🚀", "name": "IT-сервис", "story": "Ваш сервис запущен. Первые пользователи зарегистрировались, но платить готовы не все.",
+        "icon": "", "name": "IT-сервис", "story": "Ваш сервис запущен. Первые пользователи зарегистрировались, но платить готовы не все.",
         "owner": "У вашего IT-сервиса уже есть пользователи; вы пересобираете платный тариф.",
         "unit": "оплат подписки", "customer": "пользователь", "fixed": 95000, "demand": 140, "capacity": 205, "capital": 540000,
         "good": "Задачу стал решать за пять минут вместо получаса.", "mixed": "Удобно, но иногда не понимаю, как включить нужную функцию.",
@@ -212,15 +212,15 @@ def tracked_url(url, game=None):
 
 
 SURPRISES = [
- ("Поставка сорвалась", "🚨 Поставщик подвёл прямо перед наплывом заказов. Клиенты ждут — ваш ход?",
+ ("Поставка сорвалась", " Поставщик подвёл прямо перед наплывом заказов. Клиенты ждут — ваш ход?",
   [("Честно предупредить и предложить замену", -18000, 8, "negotiation", "care", "Успел объясниться и предложил альтернативу: клиенты остались, но срочная закупка стоила 18 000 ₽."),
    ("Закупить любой ценой", -72000, 1, "plan", "impulsive", "Товар приехал вовремя, но аварийная закупка съела 72 000 ₽. Скорость не всегда равна прибыли."),
    ("Ничего не говорить", -95000, -19, "turnaround", "avoid", "Покупатели потребовали возвраты и компенсации. Потери 95 000 ₽ плюс репутационный урон.")]),
- ("Негативный пост стал вирусным", "📱 Клиент выложил жалобу, её активно пересылают. Как будете восстанавливать репутацию?",
+ ("Негативный пост стал вирусным", " Клиент выложил жалобу, её активно пересылают. Как будете восстанавливать репутацию?",
   [("Разобраться и исправить публично", -22000, 10, "negotiation", "care", "Компенсировал ошибку и показал ответственность. Минус 22 000 ₽, но доверие растёт."),
    ("Купить хвалебные отзывы", -42000, -22, "growth", "impulsive", "Накрутку заметили. Бюджет 42 000 ₽ пропал, а аудитория перестала верить отзывам."),
    ("Удалить жалобу и молчать", -68000, -16, "turnaround", "avoid", "История разгорелась сильнее: отмены и возвраты обошлись в 68 000 ₽.")]),
- ("Крупный клиент просит срочный заказ", "🎯 Большой заказ может удвоить выручку, но срок нереалистичен. Что будете делать?",
+ ("Крупный клиент просит срочный заказ", " Большой заказ может удвоить выручку, но срок нереалистичен. Что будете делать?",
   [("Предложить пилот и честный срок", -15000, 7, "plan", "care", "Согласовал пилот. Подготовка стоила 15 000 ₽, зато не сорвал обещание."),
    ("Согласиться на всё без расчёта", -110000, -15, "plan", "impulsive", "Не вывезли объём: штрафы и переделки — 110 000 ₽."),
    ("Сразу отказаться", 0, -2, "negotiation", "avoid", "Денег не потерял, но упустил шанс проверить новые возможности.")])
@@ -330,20 +330,20 @@ def visual_v8(g):
     """Readable compact snapshot when graphics are not available."""
     m=g.get("monthly",[])
     cash=g["cash"]; start=max(1,g["capital"])
-    bar=lambda v: "🟩"*max(0,min(10,int(v*10)))+"⬜"*max(0,10-max(0,min(10,int(v*10))))
+    bar=lambda v: ""*max(0,min(10,int(v*10)))+""*max(0,10-max(0,min(10,int(v*10))))
     reserve=bar(max(0,cash)/start)
     trust=bar(g["trust"]/95)
     if not m:
-        return f"💰 Запас денег  {reserve}\n🤝 Доверие       {trust}"
+        return f" Запас денег  {reserve}\n Доверие       {trust}"
     values=[x["profit"] for x in m]
     lo,hi=min(values),max(values)
     graph="".join("▁▂▃▄▅▆▇█"[min(7,int((v-lo)*7/(hi-lo)))] if hi>lo else "▄" for v in values)
     last=m[-1]
-    return (f"📊 <b>Пульс бизнеса</b>\n"
-            f"💰 Денежный запас {reserve}\n"
-            f"🤝 Доверие              {trust}\n"
-            f"📈 Прибыль 1–{len(m)} мес.: {graph}\n"
-            f"{'🟢' if last['profit']>=0 else '🔴'} За месяц: {rub(last['profit'])} · "
+    return (f" <b>Пульс бизнеса</b>\n"
+            f" Денежный запас {reserve}\n"
+            f" Доверие              {trust}\n"
+            f" Прибыль 1–{len(m)} мес.: {graph}\n"
+            f"{'' if last['profit']>=0 else ''} За месяц: {rub(last['profit'])} · "
             f"Заказов: {last['orders']}/{last['demand']}")
 
 # Fourth options are intentionally attractive shortcuts with measurable downside.
@@ -407,15 +407,15 @@ def graphic_v8(g):
         except OSError: return ImageFont.load_default()
     regular,bold,large=font(24),font(30),font(45)
     d.rounded_rectangle((26,26,W-26,H-26),radius=30,fill="#20242d")
-    d.text((58,48),"АЛЬФА-КУРС  /  БИЗНЕС-СИМУЛЯТОР",font=regular,fill="#c4c9d5")
+    d.text((58,48),"Альфа-Курс. Бизнес-симулятор",font=regular,fill="#c4c9d5")
     d.text((58,96),f"Бизнес · {sector(g)['name']}",font=bold,fill="#ffffff")
     d.line((58,162,900,162),fill="#464b58",width=2)
-    d.text((58,188),"ДЕНЬГИ НА СЧЁТЕ",font=regular,fill="#b8c0ce")
+    d.text((58,188),"Деньги на счёте",font=regular,fill="#b8c0ce")
     d.text((58,228),rub(g["cash"]),font=large,fill="#ffffff" if g["cash"]>=0 else "#ff767b")
-    d.text((520,188),"ДОВЕРИЕ КЛИЕНТОВ",font=regular,fill="#b8c0ce")
+    d.text((520,188),"Доверие клиентов",font=regular,fill="#b8c0ce")
     d.text((520,240),f"{g['trust']} / 95",font=large,fill="#ffffff")
     m=g.get("monthly",[])
-    d.text((58,355),"ПРИБЫЛЬ ЗА КАЖДЫЙ МЕСЯЦ",font=regular,fill="#c4c9d5")
+    d.text((58,355),"Прибыль по месяцам",font=regular,fill="#c4c9d5")
     if m:
         vals=[x["profit"] for x in m]
         scale=max(1,max(abs(x) for x in vals))
@@ -438,8 +438,8 @@ def graphic_v8(g):
 def final_messages_v8(g):
     """Telegram's message limit is 4096 characters; return semantically safe chunks."""
     content=final_text(g)
-    marker1="\n🎬 <b>История решений и последствия</b>"
-    marker2="\n📚 <b>Ваша персональная подборка</b>"
+    marker1="\n <b>История решений и последствия</b>"
+    marker2="\n <b>Ваша персональная подборка</b>"
     if marker1 not in content or marker2 not in content:
         raise ValueError("Final sections are missing")
     head,after=content.split(marker1,1)
@@ -448,13 +448,13 @@ def final_messages_v8(g):
     history=g["history"]
     for i in range(0,len(history),2):
         group=history[i:i+2]
-        body=["🎬 <b>Как вы принимали решения</b>"]
+        body=[" <b>Как вы принимали решения</b>"]
         for h in group:
             body.extend(("",f"<b>{h['stage']}. {esc(h['choice'])}</b>",
                          "↳ "+esc(h["consequence"]),
-                         "💡 "+esc(h.get("learning",""))))
+                         " "+esc(h.get("learning",""))))
         sections.append("\n".join(body))
-    sections.append("📚 <b>Ваша персональная подборка</b>"+tail)
+    sections.append(" <b>Ваша персональная подборка</b>"+tail)
     if any(len(x)>4096 for x in sections):
         raise ValueError("One of the final summary sections exceeds Telegram limit")
     return sections
@@ -752,7 +752,7 @@ def stage_choices(game):
 
 def mini_ledger(g, m):
     profit_label = "Прибыль" if m["profit"] >= 0 else "Убыток"
-    return (f"💳 <b>Деньги за месяц {m['month']}</b>\n"
+    return (f" <b>Деньги за месяц {m['month']}</b>\n"
             f"Продажи: {counted_units(g,m['orders'])} из {counted_units(g,m['demand'])} потенциальных"
             + (f" · упущено {m['lost']}" if m['lost'] else "") + "\n"
             f"Выручка: <b>{rub(m['revenue'])}</b> ({m['orders']} × {rub(m['price'])})\n"
@@ -786,9 +786,9 @@ def short_status(g):
     if not g["monthly"]:
         return f"На счёте: <b>{rub(g['cash'])}</b>. Мощность: до {counted_units(g,g['capacity'])} в месяц."
     m = g["monthly"][-1]
-    return (f"💰 На счёте: <b>{rub(g['cash'])}</b> · Прибыль последнего месяца: <b>{rub(m['profit'])}</b>\n"
-            f"🧾 Маржа одной продажи: <b>{rub(g['price']-g['cogs'])}</b> · Продажи: <b>{counted_units(g,m['orders'])}</b>\n"
-            f"🤝 Доверие: <b>{g['trust']}/95</b> · Мощность: <b>{g['capacity']}</b>/мес"
+    return (f" На счёте: <b>{rub(g['cash'])}</b> · Прибыль последнего месяца: <b>{rub(m['profit'])}</b>\n"
+            f" Маржа одной продажи: <b>{rub(g['price']-g['cogs'])}</b> · Продажи: <b>{counted_units(g,m['orders'])}</b>\n"
+            f" Доверие: <b>{g['trust']}/95</b> · Мощность: <b>{g['capacity']}</b>/мес"
             + (f" · Долг: <b>{rub(g['debt'])}</b>" if g["debt"] else ""))
 
 
@@ -905,31 +905,31 @@ def final_text(g):
     r = ending(g)
     style, strong, improve, tags = profile_v8(g)
     lines = [
-        "🏁 <b>Ваша бизнес-история: финал</b>",
+        " <b>Ваша бизнес-история: финал</b>",
         f"{sector(g)['icon']} <b>{esc(sector(g)['name'])}</b> · 7 решений · 5 месяцев",
-        "", "🧭 <b>Ваш стиль управления</b>",
+        "", " <b>Ваш стиль управления</b>",
         f"<b>{esc(style)}</b>",
-        f"💪 <b>Сильная сторона:</b> {esc(strong)}",
-        f"🎯 <b>Что подтянуть:</b> {esc(improve)}",
+        f" <b>Сильная сторона:</b> {esc(strong)}",
+        f" <b>Что подтянуть:</b> {esc(improve)}",
         "", visual_v8(g),
-        f"💰 Деньги на счёте: <b>{rub(g['cash'])}</b>",
-        f"📊 Выручка за пять месяцев: {rub(r['revenue'])}",
-        f"📉 Итоговая прибыль (с учётом кризиса): {rub(r['profit'])}",
-        f"💳 Непогашенный долг: {rub(g['debt'])}",
-        f"🧾 Упущенные заказы: {r['lost']}",
-        f"🎲 Потери на неожиданном событии: {rub(g.get('crisis_expense',0))}",
-        "", "🎬 <b>История решений и последствия</b>",
+        f" Деньги на счёте: <b>{rub(g['cash'])}</b>",
+        f" Выручка за пять месяцев: {rub(r['revenue'])}",
+        f" Итоговая прибыль (с учётом кризиса): {rub(r['profit'])}",
+        f" Непогашенный долг: {rub(g['debt'])}",
+        f" Упущенные заказы: {r['lost']}",
+        f" Потери на неожиданном событии: {rub(g.get('crisis_expense',0))}",
+        "", " <b>История решений и последствия</b>",
     ]
     for h in g["history"]:
-        lines.extend([f"<b>{h['stage']}. {esc(h['choice'])}</b>", "↳ "+esc(h["consequence"]), "💡 "+esc(h.get("learning",""))])
-    lines.extend(["", "📚 <b>Ваша персональная подборка</b>",
+        lines.extend([f"<b>{h['stage']}. {esc(h['choice'])}</b>", "↳ "+esc(h["consequence"]), " "+esc(h.get("learning",""))])
+    lines.extend(["", " <b>Ваша персональная подборка</b>",
                   "Материалы подобраны с учётом ваших решений, ошибок и стиля управления."])
     for key in picks_v8(g):
         name, url = COURSE_V8[key]
         lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(name)}</a> — {esc(g.get('_recommend_reasons',{}).get(key,'Для развития навыков управления'))}")
     lines.extend([
         f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Подписка Курс+: 100+ курсов и подкастов</a>",
-        "", "🎁 <b>Ваш бонус</b>",
+        "", " <b>Ваш бонус</b>",
         f"Промокод <code>{PROMO}</code> даёт скидку 20% на весь платный контент Альфа-Курса. "
         "Он уже добавлен в ссылки на курсы и подписку Курс+.",
         "", "<i>Это учебная игра. Финансовые показатели — модель, а не прогноз.</i>",
@@ -978,13 +978,13 @@ def scene_text(g):
     options = stage_choices(g)
     actions = "\n".join(f"<b>{i+1}.</b> {esc(name)} — {esc(info)}" for i,(name,info) in enumerate(options))
     if g["stage"] == 6:
-        return (f"🎲 <b>БОНУСНЫЙ РАУНД · 7/7</b>\n\n"
+        return (f" <b>БОНУСНЫЙ РАУНД · 7/7</b>\n\n"
                 f"<b>{esc(title)}</b>\n\n{esc(body)}\n\n{actions}\n\n"
-                f"💰 Резерв: {rub(g['cash'])} · 🤝 Доверие: {g['trust']}/95")
+                f" Резерв: {rub(g['cash'])} ·  Доверие: {g['trust']}/95")
     return (f"{sector(g)['icon']} <b>{esc(label)}</b> · шаг {g['stage']+1}/{ROUNDS}\n\n"
             f"<b>{esc(title)}</b>\n\n{esc(body)}\n\n{actions}\n\n"
-            + visual_v8(g) + f"\n💰 Резерв: {rub(g['cash'])} · 🤝 Доверие: {g['trust']}/95\n"
-            + "📊 Цифры подробнее: /stats")
+            + visual_v8(g) + f"\n Резерв: {rub(g['cash'])} ·  Доверие: {g['trust']}/95\n"
+            + " Цифры подробнее: /stats")
 
 
 
@@ -1180,13 +1180,13 @@ def apply_action(g, index):
 def visual_v8(g):
     m=g.get("monthly",[])
     if not m:
-        return f"💰 На счёте: {rub(g['cash'])} · 🤝 Доверие: {g['trust']}/95"
+        return f" На счёте: {rub(g['cash'])} ·  Доверие: {g['trust']}/95"
     last=m[-1]
-    arrow = "↗" if last["profit"] >= 0 else "↘"
-    return (f"📊 <b>Результат за {len(m)}-й месяц</b>\n"
+    arrow = "" if last["profit"] >= 0 else ""
+    return (f" <b>Результат за {len(m)}-й месяц</b>\n"
             f"{arrow} Прибыль: {rub(last['profit'])}\n"
-            f"🛒 Продажи: {counted_units(g,last['orders'])} · 💰 На счёте: {rub(g['cash'])}\n"
-            f"🤝 Доверие: {g['trust']}/95")
+            f" Продажи: {counted_units(g,last['orders'])} ·  На счёте: {rub(g['cash'])}\n"
+            f" Доверие: {g['trust']}/95")
 
 def scene(g):
     step=g["stage"]
@@ -1266,19 +1266,19 @@ def final_messages_v8(g):
     name,lead,actions=final_status_v9(g)
     style,strong,improve,_=profile_v8(g)
     total=sum(x["profit"] for x in g["monthly"])-g.get("crisis_expense",0)
-    overview = ("🏁 <b>Ваша бизнес-история: финал</b>\n\n"
+    overview = (" <b>Ваша бизнес-история: финал</b>\n\n"
                 f"<b>{name}</b>\n{esc(lead)}\n\n"
-                f"💰 На счёте: {rub(g['cash'])}\n"
-                f"💳 Обязательства: {rub(g['debt'])}\n"
-                f"📈 Прибыль за 5 месяцев (включая кризис): {rub(total)}\n"
-                f"🤝 Доверие: {g['trust']}/95\n\n"
+                f" На счёте: {rub(g['cash'])}\n"
+                f" Обязательства: {rub(g['debt'])}\n"
+                f" Прибыль за 5 месяцев (включая кризис): {rub(total)}\n"
+                f" Доверие: {g['trust']}/95\n\n"
                 "<b>Следующие шаги</b>\n"
                 + "\n".join(f"{i+1}. {esc(v)}" for i,v in enumerate(actions)))
-    profile = (f"🧭 <b>Ваш стиль: {esc(style)}</b>\n"
-               f"✅ {esc(strong)}\n🎯 {esc(improve)}")
+    profile = (f" <b>Ваш стиль: {esc(style)}</b>\n"
+               f" {esc(strong)}\n {esc(improve)}")
     for h in g["history"]:
         profile += (f"\n\n<b>Решение {h['stage']}: {esc(h['choice'])}</b>\n"
-                    f"{esc(h['consequence'])}\n💡 {esc(h.get('learning',''))}")
+                    f"{esc(h['consequence'])}\n {esc(h.get('learning',''))}")
     # The game result is sent in separate messages to prevent Telegram's length limit.
     sections=[overview]
     if len(profile)<=3800:
@@ -1288,13 +1288,13 @@ def final_messages_v8(g):
         sections.append(intro)
         for h in g["history"]:
             sections.append(f"<b>Решение {h['stage']}: {esc(h['choice'])}</b>\n"
-                            f"{esc(h['consequence'])}\n💡 {esc(h.get('learning',''))}")
-    material=["📚 <b>Что изучить дальше</b>"]
+                            f"{esc(h['consequence'])}\n {esc(h.get('learning',''))}")
+    material=[" <b>Что изучить дальше</b>"]
     for key in picks_v8(g):
         n,url=COURSE_V8[key]
         material.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(n)}</a>")
     material.extend([f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курс+ — 100+ курсов и подкастов</a>",
-                     f"🎁 <b>Скидка 20% на весь платный контент Альфа-Курса</b> по промокоду <code>{PROMO}</code>. " 
+                     f" <b>Скидка 20% на весь платный контент Альфа-Курса</b> по промокоду <code>{PROMO}</code>. " 
                      "Промокод уже подставлен в ссылки на курсы и подписку Курс+ — переходите и выбирайте обучение."])
     sections.append("\n".join(material))
     return sections
@@ -1521,12 +1521,12 @@ def is_admin(uid):
 
 def admin_keyboard():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📊 Общая статистика", callback_data="adm:summary")],
-        [InlineKeyboardButton("🏪 Бизнесы", callback_data="adm:business")],
-        [InlineKeyboardButton("🎯 Ответы игроков", callback_data="adm:choices")],
-        [InlineKeyboardButton("🏁 Итоги прохождений", callback_data="adm:results")],
-        [InlineKeyboardButton("📥 Экспорт CSV", callback_data="adm:export")],
-        [InlineKeyboardButton("🔄 Обновить", callback_data="adm:home")],
+        [InlineKeyboardButton(" Общая статистика", callback_data="adm:summary")],
+        [InlineKeyboardButton(" Бизнесы", callback_data="adm:business")],
+        [InlineKeyboardButton(" Ответы игроков", callback_data="adm:choices")],
+        [InlineKeyboardButton(" Итоги прохождений", callback_data="adm:results")],
+        [InlineKeyboardButton(" Экспорт CSV", callback_data="adm:export")],
+        [InlineKeyboardButton(" Обновить", callback_data="adm:home")],
     ])
 
 def admin_dashboard(games, page="summary"):
@@ -1537,30 +1537,30 @@ def admin_dashboard(games, page="summary"):
         stages=Counter(g["stage"]+1 for g in active)
         stages_label=", ".join(f"Шаг {k}: {v}" for k,v in sorted(stages.items())) or "—"
         return (
-            "🔐 <b>Админка · Альфа-Курс</b>\n\n"
-            f"👥 Игроков в текущей базе: <b>{len(games)}</b>\n"
-            f"✅ Завершили: <b>{len(finished)}</b>\n"
-            f"⏳ В процессе: <b>{len(active)}</b>\n"
-            f"📈 Доля завершивших: <b>{len(finished)/len(games)*100:.1f}%</b>\n" if games else
-            "🔐 <b>Админка · Альфа-Курс</b>\n\nПока нет сохранённых партий."
+            " <b>Админка · Альфа-Курс</b>\n\n"
+            f" Игроков в текущей базе: <b>{len(games)}</b>\n"
+            f" Завершили: <b>{len(finished)}</b>\n"
+            f" В процессе: <b>{len(active)}</b>\n"
+            f" Доля завершивших: <b>{len(finished)/len(games)*100:.1f}%</b>\n" if games else
+            " <b>Админка · Альфа-Курс</b>\n\nПока нет сохранённых партий."
         ) + (f"\nАктивные по этапам: {stages_label}" if games else "") + (
             "\n\n<i>Учтены только последние сохранённые партии, не вся история использования.</i>"
         )
     if page=="business":
         counts=Counter(g.get("business","?") for g in games)
         rows=[f"• {esc(BUSINESSES.get(k,{}).get('name',k))}: {n}" for k,n in counts.most_common()]
-        return "🏪 <b>Выбор бизнеса</b>\n\n"+("\n".join(rows) or "Пока нет данных.")
+        return " <b>Выбор бизнеса</b>\n\n"+("\n".join(rows) or "Пока нет данных.")
     if page=="results":
         statuses=Counter(final_status_v9(g)[0] for g in finished)
         rows=[f"• {esc(k)}: {v}" for k,v in statuses.most_common()]
-        return "🏁 <b>Результаты завершённых игр</b>\n\n"+("\n".join(rows) or "Нет завершённых прохождений.")
+        return " <b>Результаты завершённых игр</b>\n\n"+("\n".join(rows) or "Нет завершённых прохождений.")
     if page=="choices":
         blocks=[]
         for stage in range(1,ROUNDS+1):
             choices=Counter(h.get("choice","?") for g in games for h in g.get("history",[]) if h.get("stage")==stage)
             parts=[f"• {esc(k[:55])}: {n}" for k,n in choices.most_common(5)]
             blocks.append(f"<b>Решение {stage}</b>\n"+("\n".join(parts) if parts else "Нет ответов"))
-        return "🎯 <b>Популярные решения</b>\n\n"+"\n\n".join(blocks)
+        return " <b>Популярные решения</b>\n\n"+"\n\n".join(blocks)
     return "Админка"
 
 def admin_csv(games):
@@ -1583,14 +1583,14 @@ def admin_csv(games):
 
 async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
-        f"Ваш Telegram ID: <code>{update.effective_user.id}</code>\n"
-        "Чтобы получить доступ к админке, добавь этот ID в ADMIN_TELEGRAM_IDS на Render.",
+        f"Telegram ID: <code>{update.effective_user.id}</code>\n"
+        "Для доступа администратора добавьте этот ID в ADMIN_TELEGRAM_IDS в настройках Render.",
         parse_mode=ParseMode.HTML)
 
 async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         return await update.effective_message.reply_text(
-            "🔒 Доступ к админке закрыт. Узнать свой Telegram ID: /myid")
+            "Для этой команды нужны права администратора. Узнать свой Telegram ID — /myid.")
     await update.effective_message.reply_text(
         admin_dashboard(context.application.bot_data["games"]),
         parse_mode=ParseMode.HTML,
@@ -1602,10 +1602,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     existing = games.get(update.effective_user.id)
     if existing and not existing.get("finished"):
         buttons = InlineKeyboardMarkup([
-            [InlineKeyboardButton("▶️ Продолжить", callback_data="continue")],
-            [InlineKeyboardButton("🔄 Сыграть заново", callback_data="reset")],
+            [InlineKeyboardButton(" Продолжить", callback_data="continue")],
+            [InlineKeyboardButton(" Сыграть заново", callback_data="reset")],
         ])
-        await update.effective_message.reply_text("У вас осталась незавершённая история. Продолжим или начнём новую?", reply_markup=buttons)
+        await update.effective_message.reply_text("У вас есть незавершённая игра. Продолжите её или начните новую.", reply_markup=buttons)
         return
     await welcome(update.effective_message)
 
@@ -1646,7 +1646,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     g = context.application.bot_data["games"].get(update.effective_user.id)
     if not g or not g["history"]:
         return await update.effective_message.reply_text("Истории решений пока нет. Начните с /start")
-    lines = ["📖 <b>Ваша история</b>"]
+    lines = ["<b>История решений</b>"]
     for h in g["history"]:
         lines += ["", f"<b>{h['stage']}. {esc(h['choice'])}</b>", esc(h["consequence"])]
     await update.effective_message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)
@@ -1654,17 +1654,15 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
-        "🎮 <b>Бизнес-симулятор Альфа-Курса</b>\n\n"
-        "/start — начать или продолжить игру\n"
-        "/newgame — запустить новую историю\n"
-        "/stats — подробная экономика бизнеса\n"
-        "/profile — история ваших решений\n\n"
-        "Шесть решений с неожиданными событиями. Выбор влияет на прибыль, "
-        "денежный резерв и доверие клиентов. В конце — ваш управленческий профиль, "
-        "советы по развитию и подборка курсов Альфа-Курса.",
+        "<b>Бизнес-симулятор Альфа-Курса</b>\n\n"
+        "/start — начать игру или продолжить\n"
+        "/newgame — начать другую историю\n"
+        "/stats — посмотреть доходы и расходы\n"
+        "/profile — посмотреть свои решения\n\n"
+        "В игре шесть решений. Вы увидите, как выбор влияет на продажи, расходы "
+        "и деньги на счёте. В конце сравним результаты и предложим курсы "
+        "по тем вопросам, которые возникли в вашей истории.",
         parse_mode=ParseMode.HTML)
-
-
 
 
 async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1682,10 +1680,10 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     g = games.get(uid)
     if data.startswith("adm:"):
         if not is_admin(uid):
-            return await q.message.reply_text("🔒 Нет доступа к админке.")
+            return await q.message.reply_text("Для этого действия нужны права администратора.")
         page = data.split(":",1)[1]
         if page=="export":
-            await q.message.reply_document(document=admin_csv(games), caption="CSV по текущим сохранённым партиям.")
+            await q.message.reply_document(document=admin_csv(games), caption="В файле только текущие сохранённые игры, без полной истории.")
         else:
             await q.message.reply_text(admin_dashboard(games,page), parse_mode=ParseMode.HTML,
                                        reply_markup=admin_keyboard())
@@ -1697,7 +1695,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if mode not in ("new", "owner"):
             return
         context.user_data["experience"] = mode
-        await q.message.reply_text("Отлично! Теперь выберите бизнес. У каждого своя цена, себестоимость, спрос и расходы.", reply_markup=industry_keyboard())
+        await q.message.reply_text("Выберите бизнес. У каждого свои цены, расходы и возможное число продаж.", reply_markup=industry_keyboard())
     elif data.startswith("biz:"):
         key = data.split(":", 1)[1]
         if key not in BUSINESSES:
@@ -1717,9 +1715,9 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(report_text(g), parse_mode=ParseMode.HTML) if g else await q.message.reply_text("Начните /start")
     elif data == "promo":
         await q.message.reply_text(
-            f"🎁 <b>Скидка 20% на весь платный контент Альфа-Курса</b> по промокоду <code>{PROMO}</code>.\n\n"
-            "Выбирайте платные курсы или подписку Курс+ — промокод уже добавлен в ссылки и скидка применится при переходе. "
-            "В подписке Курс+ — 100+ курсов и подкастов.",
+            f"<b>Скидка 20% по промокоду <code>{PROMO}</code></b>\n\n"
+            "Промокод подходит для платного контента Альфа-Курса, включая подписку Курс+. "
+            "Он добавлен в ссылки на курсы и подписку. Проверьте сумму скидки перед оплатой.",
             parse_mode=ParseMode.HTML,
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("Курсы Альфа-Курса", url=tracked_url(CATALOG, g))],
@@ -1728,7 +1726,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     elif data.startswith("act:"):
         if not g or g["finished"]:
-            return await q.message.reply_text("Партия закончилась. Напишите /newgame")
+            return await q.message.reply_text("Эта игра завершена. Чтобы начать новую, отправьте /newgame.")
         try:
             fields=data.split(":")
             if len(fields) not in (3,4):
@@ -1738,11 +1736,11 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if g["business"] in BUSINESSES:
                 if len(fields)!=4 or fields[3]!=str(g["seed"]):
                     return await q.message.reply_text(
-                        "Это кнопка из другой партии. Продолжите игру через /start.")
+                        "Эта кнопка относится к другой игре. Откройте актуальную игру командой /start.")
         except (ValueError, TypeError):
             return
         if stage != g["stage"]:
-            return await q.message.reply_text("Этот ход уже завершён. Используйте последнее сообщение игры.")
+            return await q.message.reply_text("Вы уже сделали этот выбор. Выберите действие в последнем сообщении игры.")
         choices = stage_choices(g)
         if not 0 <= ix < len(choices):
             return
@@ -1759,14 +1757,14 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             outcome=industry_model.story_feedback(g) + "\n" + decision_signal_v11(g)
         elif g["monthly"]:
             last = g["monthly"][-1]
-            outcome = (f"🎬 <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n"
-                       + visual_v8(g) + f"\n💰 Резерв: {rub(g['cash'])}\n"
-                       + "📊 Подробный финансовый отчёт — /stats")
+            outcome = (f" <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n"
+                       + visual_v8(g) + f"\n Резерв: {rub(g['cash'])}\n"
+                       + " Подробный финансовый отчёт — /stats")
         else:
-            outcome = f"✅ <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n{short_status(g)}"
+            outcome = f" <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n{short_status(g)}"
         if g["finished"]:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
-            await q.message.reply_photo(photo=graphic_v8(g), caption="📊 Ваш бизнес — итоговая карточка")
+            await q.message.reply_photo(photo=graphic_v8(g), caption="Результат игры по месяцам")
             messages=final_messages_v8(g)
             for part in messages[:-1]:
                 await q.message.reply_text(part, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
@@ -1774,7 +1772,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
             if g["business"] not in BUSINESSES and g["stage"] in (2,4):
-                await q.message.reply_photo(photo=graphic_v8(g), caption="📊 Как решения меняют бизнес")
+                await q.message.reply_photo(photo=graphic_v8(g), caption="Как меняется прибыль")
             await send_scene(q.message, g)
 
 
@@ -1877,7 +1875,7 @@ def smokecheck_v8():
             assert all(len(part)<4096 for part in final_messages_v8(game))
             assert graphic_v8(game).getbuffer().nbytes>2000
     coffee=create_game(0,"new","coffee")
-    assert "Стартовый бюджет" in case_intro(coffee)
+    assert "Деньги на старте" in case_intro(coffee)
     apply_action(coffee,1)  # "Кофе + завтрак"
     apply_action(coffee,1)  # 390 рублей
     first=coffee["monthly"][-1]
