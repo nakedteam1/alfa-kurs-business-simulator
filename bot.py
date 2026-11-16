@@ -1355,120 +1355,125 @@ def apply_action(g,index):
         h["current_month_profit"]=g["monthly"][-1]["profit"]
 
 def decision_signal_v11(g):
-    """Supportive acknowledgement backed by the measured outcome, never automatic praise."""
+    """Recognize verifiable changes, without praising an answer as correct."""
     h=g["history"][-1]
     if g["stage"]==1:
-        return "✅ Первый шаг сделан: предложение выбрано, смета запуска известна."
+        return "Предложение выбрано. Расходы на запуск уже учтены."
     if g["stage"]==2:
         if g["monthly"][-1]["profit"]>0:
-            return "✅ Хороший старт: первый месяц уже покрывает постоянные расходы."
-        return "💡 Первые продажи есть. Теперь можно проверить, как увеличить их доходность."
+            return "Выручка первого месяца покрыла расходы. Можно сравнить способы роста."
+        return "Первый месяц показал, сколько стоит каждая продажа. Сравните способы увеличить прибыль."
     change=h.get("profit_delta",0)
     trust=h.get("trust_delta",0)
     current=h.get("current_month_profit",0)
     if h.get("risky") and trust<0:
-        return "🟡 Есть последствия для доверия. В следующем решении можно исправить впечатление."
+        return "Доверие клиентов снизилось. Посмотрите, как это повлияет на повторные заказы."
     if change>0:
-        return ("✅ Есть прогресс: бизнес стал прибыльнее, чем месяц назад."
+        return ("Прибыль выросла. Проверьте, какие расходы и продажи изменились."
                 if current>=0 else
-                "📈 Убыток сократился — направление стало лучше, хотя прибыль ещё не положительная.")
+                "Убыток стал меньше. Бизнес ещё не вышел в плюс, но изменение можно оценить по цифрам.")
     if trust>0 and change<=0:
-        return "💬 Клиенты стали доверять больше. Теперь важно проверить, окупятся ли вложения."
+        return "Доверие клиентов выросло. Следующий шаг — сравнить дополнительные расходы с продажами."
     if current>0:
-        return "🟢 Бизнес остаётся в плюсе. Не каждое решение должно сразу ускорять рост."
-    return "💡 Результат пока слабее прошлого месяца. Зато видно, что стоит пересчитать."
+        return "Бизнес сохранил прибыль. Теперь можно сравнить разные варианты развития."
+    return "Прибыль снизилась. Посмотрите, какие расходы изменились и сколько заказов выполнил бизнес."
+
 
 def personal_review_v11(g):
-    """Anchor strengths, risks and study materials to actual recorded player decisions."""
+    """Explain one effective decision and one trade-off using actual game numbers."""
     history=g["history"]
-    fmt=rub
     measured=[h for h in history if h.get("profit_delta") is not None]
     positive=[h for h in measured if h["profit_delta"]>0 and not h.get("risky")]
     meaningful=[h for h in positive if h["stage"] in (3,5,6)]
     top=max(meaningful or positive,key=lambda h:h["profit_delta"]) if positive else None
+    quote=lambda h: h["choice"] if h["choice"].startswith("«") else f"«{h['choice']}»"
     if top:
-        strength=(f"После «{top['choice']}» прибыль месяца выросла на "
-                  f"{fmt(top['profit_delta'])} и продажи изменились на "
-                  f"{top.get('orders_delta',0):+d}. У Вас получается находить работающие решения.")
+        delta=top.get("orders_delta",0)
+        if delta>0:
+            sales=f"продажи выросли на {counted_units(g,delta)}"
+        elif delta<0:
+            sales=f"продажи снизились на {counted_units(g,abs(delta))}"
+        else:
+            sales="количество продаж не изменилось"
+        strength=(f"После решения {quote(top)} прибыль месяца выросла на "
+                  f"{rub(top['profit_delta'])}, а {sales}. "
+                  "Сравнение показывает, как это решение повлияло на результат.")
         strong_dimension=top.get("dimension","growth")
+        positive_reason=f"После решения {quote(top)} прибыль выросла на {rub(top['profit_delta'])}."
     elif g["monthly"][0]["profit"]>0:
-        strength=(f"С ценой «{history[1]['choice']}» первый месяц дал "
-                  f"{fmt(g['monthly'][0]['profit'])} прибыли после постоянных расходов. "
-                  "Вы сохранили положительную экономику на старте.")
+        strength=(f"С ценой {quote(history[1])} первый месяц принёс "
+                  f"{rub(g['monthly'][0]['profit'])} прибыли после постоянных расходов.")
         strong_dimension="finance"
+        positive_reason="Первый месяц показал положительную прибыль после постоянных расходов."
     else:
-        strength=(f"Вы проверили предложение «{history[0]['choice']}» на пяти учебных месяцах. "
-                  "Теперь есть конкретные цифры, чтобы выбрать следующий тест.")
+        strength=(f"Вы проверили предложение {quote(history[0])} на пяти учебных месяцах. "
+                  "По расчётам игры теперь видно, какие расходы влияют на результат.")
         strong_dimension="strategy"
+        positive_reason="Вы сравнили результаты решений за пять месяцев."
 
-    risk_choices=[h for h in measured if h.get("risky") and h.get("trust_delta",0)<0]
+    risky=[h for h in measured if h.get("risky") and h.get("trust_delta",0)<0]
     declining=[h for h in measured if h["profit_delta"]<0]
-    missed=max(risk_choices,key=lambda h:abs(h.get("trust_delta",0))) if risk_choices else (
+    missed=max(risky,key=lambda h:abs(h.get("trust_delta",0))) if risky else (
         min(declining,key=lambda h:h["profit_delta"]) if declining else None)
     if missed:
         if missed.get("risky") and missed.get("trust_delta",0)<0:
-            weakness=(f"После «{missed['choice']}» доверие изменилось на "
-                      f"{missed['trust_delta']:+d}. Проверьте, как ответ клиенту влияет "
-                      "на повторные покупки.")
+            points=abs(missed["trust_delta"])
+            weakness=(f"После ответа {quote(missed)} доверие снизилось на {points} пунктов. "
+                      "В похожей ситуации сравните варианты ответа и оцените влияние на повторные покупки.")
+            improvement_reason=f"После ответа {quote(missed)} доверие снизилось на {points} пунктов."
         else:
-            weakness=(f"После «{missed['choice']}» прибыль месяца снизилась на "
-                      f"{fmt(abs(missed['profit_delta']))}. Сравните новые затраты "
-                      "с дополнительным маржинальным доходом.")
+            loss=abs(missed["profit_delta"])
+            weakness=(f"После решения {quote(missed)} прибыль месяца снизилась на {rub(loss)}. "
+                      "Сравните новые расходы с доходом от дополнительных продаж.")
+            improvement_reason=f"После решения {quote(missed)} прибыль снизилась на {rub(loss)}."
         weak_dimension=missed.get("dimension","finance")
     elif g["monthly"][-1]["profit"]<=0:
-        weakness=(f"В последнем месяце прибыль составила "
-                  f"{fmt(g['monthly'][-1]['profit'])}. Начните с цены, себестоимости "
-                  "и постоянных расходов, прежде чем расширяться.")
+        weakness=(f"Прибыль последнего месяца — {rub(g['monthly'][-1]['profit'])}. "
+                  "Перед дальнейшими вложениями проверьте цену, себестоимость и постоянные расходы.")
+        improvement_reason="Последний месяц закончился с убытком. Полезно проверить финансовый план."
         weak_dimension="finance"
     else:
-        last=history[-1]
-        weakness=(f"На следующем этапе проверьте альтернативу решению "
-                  f"«{last['choice']}» на небольшом бюджете и сравните прибыль на чек.")
+        weakness=(f"Для следующего шага можно проверить другой вариант решения "
+                  f"{quote(history[-1])} с небольшими затратами и сравнить результаты.")
+        improvement_reason="Сравните два способа развития по прибыли и затратам."
         weak_dimension="growth"
 
-    def course_for(d):
-        return {"customers":"negotiation","resilience":"plan","growth":"growth",
-                "marketing":"growth","finance":"plan","team":"agents",
-                "strategy":"plan"}.get(d,"plan")
-    first=course_for(weak_dimension)
-    second=course_for(strong_dimension)
+    mapping={"customers":"negotiation","resilience":"plan","growth":"growth",
+             "marketing":"growth","finance":"plan","team":"agents","strategy":"plan"}
+    first=mapping.get(weak_dimension,"plan")
+    second=mapping.get(strong_dimension,"plan")
     if second==first:
         second="plan" if first!="plan" else "growth"
-    reasons=[
-        (first,f"Работа над зоной роста: «{(missed or history[-1])['choice']}»."),
-        (second,f"Развитие сильной стороны, показанной в истории: «{(top or history[1])['choice']}»."),
-    ]
-    return strength,weakness,reasons
+    return strength,weakness,[(first,improvement_reason),(second,positive_reason)]
 
 
 def final_messages_v8(g):
-    """A personal debrief: numeric evidence, a practical next step, matched learning."""
-    title,lead,_=final_status_v9(g)
+    """Concise personal result with grounded explanations and two learning paths."""
+    status,lead,_=final_status_v9(g)
     total=sum(m["profit"] for m in g["monthly"])-g.get("crisis_expense",0)
-    style,_,_,_=profile_v8(g)
     name=sector(g)["name"]
     strength,weakness,courses=personal_review_v11(g)
     intro=(
-        f"🏁 <b>{esc(name)}. Финал истории</b>\n\n"
-        f"<b>{esc(title)}</b>\n{esc(lead)}\n\n"
-        f"💰 На счёте: {rub(g['cash'])}\n"
-        f"📈 Результат пяти месяцев с учётом разовых потерь: {rub(total)}\n\n"
-        f"✅ <b>Ваша сильная сторона</b>\n{esc(strength)}\n\n"
-        f"🎯 <b>Что улучшить</b>\n{esc(weakness)}\n\n"
-        "Детальная экономика — /stats. Все решения — /profile."
+        f"<b>Итоги игры «{esc(name)}»</b>\n\n"
+        f"<b>{esc(status)}</b>\n{esc(lead)}\n\n"
+        f"На счёте: {rub(g['cash'])}\n"
+        f"Результат пяти месяцев с учётом расходов из кризисных ситуаций: {rub(total)}\n\n"
+        f"<b>Что получилось</b>\n{esc(strength)}\n\n"
+        f"<b>Что проверить дальше</b>\n{esc(weakness)}\n\n"
+        "Расходы по статьям — /stats. История решений — /profile."
     )
-    course_lines=["📚 <b>Два материала по Вашим решениям</b>"]
+    material=["<b>Курсы по результатам игры</b>"]
     for key,reason in courses:
         if key not in COURSE_V8:continue
         course_name,url=COURSE_V8[key]
-        course_lines.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(course_name)}</a>\n"
-                            f"  <i>{esc(reason)}</i>")
-    course_lines.extend([
-        f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курс+ — 100+ курсов и подкастов</a>",
-        f"🎁 <b>Скидка 20% на весь платный контент Альфа-Курса</b> "
-        f"по промокоду <code>{esc(PROMO)}</code>. Он уже добавлен в ссылки.",
+        material.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(course_name)}</a>\n"
+                        f"  <i>{esc(reason)}</i>")
+    material.extend([
+        f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курсы по подписке Курс+</a>",
+        f"Промокод <code>{esc(PROMO)}</code> — скидка 20% на платный контент Альфа-Курса. "
+        "Код добавлен в ссылки. Проверьте скидку перед оплатой.",
     ])
-    return [intro,"\n".join(course_lines)]
+    return [intro,"\n".join(material)]
 
 
 def load_games():
