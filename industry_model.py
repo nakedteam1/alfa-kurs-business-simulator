@@ -81,34 +81,34 @@ def scene(g):
     sc=cfg(g)
     turn=g["stage"]
     if turn==0:
-        return ("Перед запуском","С чего начнёте продажи?",sc["start"])
+        return ("Перед запуском","Что предложите покупателям?",sc["start"])
     if turn==1:
-        p=product(g)
-        return ("Первый клиент","Какую цену укажете?",
-                f"{sc['price']} Себестоимость одной продажи — {money(g['cogs'])}, "
-                "остальные расходы учитываются отдельно.")
+        return ("Первые продажи","Какую цену укажете?",
+                f"{sc['price']} Себестоимость одной продажи — {money(g['cogs'])}. "
+                "Постоянные расходы учтём отдельно.")
     if turn==2:
         m=g["monthly"][-1]
-        return (sc["problemTitle"],"Как будете развиваться?",
-                f"Первый месяц: {unit(g,m['orders'])}, прибыль {money(m['profit'])}. "
-                f"{sc['problem']}")
+        return (sc["problemTitle"],"Как будете развивать бизнес?",
+                f"Первый месяц: {unit(g,m['orders'])}. "
+                f"Прибыль после расходов — {money(m['profit'])}. {sc['problem']}")
     if turn==3:
-        prior=g["history"][-1]["consequence"] if len(g["history"])>=3 else ""
-        bridge=(f"{prior} " if prior else "")
-        return (sc["crisisTitle"],"Как действовать?",
+        prior=g["history"][-1]["consequence"].split(".")[0] if len(g["history"])>=3 else ""
+        bridge=(f"{prior}. " if prior else "")
+        return (sc["crisisTitle"],"Как поступите?",
                 f"{bridge}{sc['crisis']}")
     if turn==4:
         recent=g.get("industry_crisis_note","")
         bridge=f"{recent} " if recent else ""
-        return ("Сообщение от клиента","Что Вы ответите?",
+        return ("Сообщение от клиента","Что ответите?",
                 f"{bridge}{sc['customerCase']}")
     if turn==5:
         context=g.get("industry_team_note","")
         bridge=f"{context} " if context else ""
         last=g["monthly"][-1]
-        return ("Новые возможности","Как привлечёте ещё клиентов?",
+        return ("Следующий месяц","Как привлечёте покупателей?",
                 f"{bridge}{sc['competitor']} "
-                f"Прошлый месяц: {unit(g,last['orders'])}, на счёте {money(g['cash'])}.")
+                f"В прошлом месяце — {unit(g,last['orders'])}. "
+                f"На счёте: {money(g['cash'])}.")
     raise ValueError("game finished")
 def record(g,label,consequence,dimension,risky=False):
     g["history"].append({
@@ -196,7 +196,7 @@ def apply(g,index):
         total=sum(x[1] for x in p["setup"])
         invest(g,total)
         record(g,label,
-               f"Выбрали «{p['name']}». Подготовка и оборудование: {money(total)}."
+               f"Для запуска предложения «{p['name']}» потрачено {money(total)} на подготовку и оборудование."
                f"\n{items_text(p['setup'])}",
                "strategy")
     elif turn==1:
@@ -243,31 +243,36 @@ def story_feedback(g):
     step=g["stage"]-1
     note=g["history"][-1]["consequence"].split("\n")[0]
     if step==0:
-        return (f"{cfg(g)['name']}: <b>Начало истории</b>\n\n"
-                f"{product(g)['name']} — первый продукт.\n"
-                f"💰 На счёте: {money(g['cash'])}")
+        return (f"<b>Предложение выбрано</b>\n\n"
+                f"{product(g)['name']}. На запуск потрачено {money(g['investments'])}.\n"
+                f"На счёте: {money(g['cash'])}")
     m=g["monthly"][-1]
     previous=g["monthly"][-2] if len(g["monthly"])>1 else None
     if step==1:
         contribution=m["revenue"]-m["variable"]
-        details=(f"🧮 ({money(m['price'])} − {money(g['cogs'])}) × {m['orders']} "
-                 f"= {money(contribution)} маржинального дохода.\n"
-                 f"После постоянных расходов {money(m['fixed'])} прибыль: "
+        details=(f"Продано: {unit(g,m['orders'])}.\n"
+                 f"({money(m['price'])} − {money(g['cogs'])}) × {m['orders']} "
+                 f"= {money(contribution)} после затрат на продажу.\n"
+                 f"После постоянных расходов ({money(m['fixed'])}) прибыль составила "
                  f"<b>{money(m['profit'])}</b>.")
     else:
         delta=m["orders"]-previous["orders"]
         profit_delta=m["profit"]-previous["profit"]
-        osign="+" if delta>0 else ""
-        psign="+" if profit_delta>0 else ""
-        details=(f"📊 Продажи: {unit(g,m['orders'])} ({osign}{delta} к прошлому месяцу).\n"
-                 f"Прибыль: <b>{money(m['profit'])}</b> "
-                 f"(изменение {psign}{money(profit_delta)}).")
+        change=(f"на {abs(delta)} больше, чем месяц назад" if delta>0 else
+                f"на {abs(delta)} меньше, чем месяц назад" if delta<0 else
+                "столько же, сколько месяц назад")
+        profit_change=(f"выросла на {money(profit_delta)}" if profit_delta>0 else
+                       f"снизилась на {money(abs(profit_delta))}" if profit_delta<0 else
+                       "не изменилась")
+        details=(f"Продажи: {unit(g,m['orders'])} ({change}).\n"
+                 f"Прибыль: <b>{money(m['profit'])}</b> ({profit_change}).")
         if step==2 and g.get("industry_recurring_orders"):
-            details=(f"📈 Дополнительный предполагаемый спрос: "
-                     f"+{g['industry_recurring_orders']} продаж в месяц.\n" + details)
-    return (f"🎬 <b>Что произошло</b>\n\n{note}\n\n{details}\n"
-            f"💰 На счёте: {money(g['cash'])}.\n"
-            "<i>Финансовая расшифровка — /stats</i>")
+            details=(f"Решение добавило {g['industry_recurring_orders']} потенциальных продаж "
+                     "в месяц. Фактические продажи зависят от спроса и возможностей команды.\n"
+                     +details)
+    return (f"<b>Что изменилось</b>\n\n{note}\n\n{details}\n"
+            f"На счёте: {money(g['cash'])}.\n"
+            "<i>Подробные расходы — /stats</i>")
 def stats(g):
     sc=cfg(g)
     head=f"{sc['name']} · учебная экономика"
@@ -278,7 +283,7 @@ def stats(g):
     lines.extend(["","<b>Вложения в запуск</b>",items_text(g["industry_setup"]),
                   f"Итого оборудование и подготовка: {money(sum(x[1] for x in g['industry_setup']))}",
                   "","<b>Себестоимость одной продажи</b>",items_text(g["industry_costs"]),
-                  f"Всего: {money(g['cogs'])}"])
+                  f"Всего за одну продажу: {money(g['cogs'])}"])
     if g["monthly"]:
         m=g["monthly"][-1]
         lines.extend(["",f"<b>Месяц {m['month']}</b>",
@@ -295,7 +300,7 @@ def stats(g):
                       f"Разовые потери в кризисах: {money(g['crisis_expense'])}"])
     else:
         lines.extend(["","<b>Ежемесячные расходы</b>",items_text(sc["fixed"])])
-    lines.append("\n<i>Все деньги и коэффициенты — учебные допущения, а не рыночная оценка.</i>")
+    lines.append("\n<i>Это учебный расчёт. Цены и спрос заданы для игры и не основаны на фактических продажах.</i>")
     return "\n".join(lines)
 
 def reconcile(g):
