@@ -41,6 +41,10 @@ def snapshot(g):
     return {"cash":g["cash"],"profit":sum(m["profit"] for m in g["monthly"]),
             "capex":g["investments"],"trust":g["trust"],"orders":sum(m["orders"] for m in g["monthly"])}
 
+# A district campaign can pay back within the simulated month if the café has capacity.
+EDITORIAL_CAMPAIGN_COSTS = (12000, 7500, 4000)
+
+
 def options(g):
     stage=g["stage"]
     if stage==0: return [p["name"] for p in PRODUCTS]
@@ -64,6 +68,14 @@ def options(g):
                 "«Подготовлю заказ к 9:00»",
                 "«Пока не принимаем заказы для офисов»"]
     if stage==5:
+        if g.get("editorial_flow"):
+            district, offices, guests = EDITORIAL_CAMPAIGN_COSTS
+            return [
+                f"Реклама рядом с кофейней — {fmt(district)}",
+                f"Купоны в соседних офисах — {fmt(offices)}",
+                f"СМС постоянным гостям — {fmt(guests)}",
+                "Сохранить рекламный бюджет",
+            ]
         return ["Реклама рядом с кофейней — 30 000 ₽",
                 "Купоны в соседних офисах — 15 000 ₽",
                 "СМС постоянным гостям — 8 000 ₽",
@@ -304,6 +316,17 @@ def apply(g,index):
             ([("Широкая рекламная кампания",90000)],90,
              "Учебное допущение: широкая кампания принесла 90 дополнительных заказов, но стоила 90 000 ₽."),
         ]
+        if g.get("editorial_flow"):
+            district, offices, guests = EDITORIAL_CAMPAIGN_COSTS
+            campaigns = [
+                ([("Реклама в районе: 300 переходов по 40 ₽", district)], 60,
+                 "Рекламу увидели жители района. Из 300 переходов модель учитывает 60 потенциальных заказов."),
+                ([("Купоны в соседних офисах", offices)], 35,
+                 "Купоны в соседних офисах добавили 35 потенциальных заказов."),
+                ([("СМС и купоны для прежних гостей", guests)], 25,
+                 "Рассылка добавила 25 потенциальных заказов от прежних гостей."),
+                campaigns[3],
+            ]
         costs,extra,note=campaigns[index]
         g["coffee_month_costs"].extend(costs)
         g["coffee_extra_orders"]=extra
