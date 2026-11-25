@@ -1568,7 +1568,8 @@ def management_diagnosis_v11(g):
     campaign = history[5]
     campaign_profit = campaign.get("profit_delta")
     campaign_orders = campaign.get("orders_delta")
-    if campaign_profit is not None and campaign_profit < 0:
+    if (campaign.get("choice_index") != 3 and campaign_profit is not None
+            and campaign_profit < 0):
         add(75 + min(18, int(abs(campaign_profit) / 20000)), "growth",
             "Окупаемость продвижения",
             f"После решения «{campaign['choice'].strip('«»')}» прибыль месяца "
