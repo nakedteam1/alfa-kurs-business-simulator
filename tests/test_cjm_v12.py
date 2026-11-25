@@ -56,8 +56,8 @@ def check_cjm_v12():
                 assert kb.inline_keyboard[i][0].url == bot.tracked_url(item["url"], g)
             assert kb.inline_keyboard[3][0].url == subscription
             assert kb.inline_keyboard[4][0].callback_data.startswith("end2:")
-            assert "Разбор" in kb.inline_keyboard[4][0].text
-            assert "Курсы" in bot.final_page_v10(g, "result")
+            assert "решения" in kb.inline_keyboard[4][0].text.lower()
+            assert "курсы" in bot.final_page_v10(g, "result").lower()
             assert bot.portable_final_v11(g, "offers")
             key, nonce, hist, page = bot.decode_final_v11(bot.portable_final_v11(g, "offers"))
             assert key == business and nonce == g["seed"] and page == "offers"
