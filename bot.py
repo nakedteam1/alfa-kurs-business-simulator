@@ -228,7 +228,7 @@ SURPRISES = [
 COURSE_V8 = {
  "growth": ("Продвижение бизнеса: маркетинговые инструменты для роста продаж", "https://kurs.alfabank.ru/courses/prodvizhenie-biznesa-marketingovye-instrumenty-dlya-rosta-prodazh/"),
  "plan": ("Бизнес-план: от цели к результату", "https://kurs.alfabank.ru/courses/biznes-plan-ot-celi-k-rezultatu/"),
- "negotiation": ("Искусство переговоров", "https://kurs.alfabank.ru/courses/iskusstvo-peregovorov/"),
+ "negotiation": ("Искусство переговоров: учимся у Седы Каспаровой", "https://kurs.alfabank.ru/courses/iskusstvo-peregovorov/"),
  "turnaround": ("Перезагрузи свой бизнес", "https://kurs.alfabank.ru/courses/prakticheskij-intensiv-perezagruzi-svoj-biznes-s-alfa-bankom/"),
  "ai": ("ИИ-решения для бизнеса", "https://kurs.alfabank.ru/courses/ii-resheniya-dlya-biznesa-prakticheskij-intensiv/"),
  "agents": ("Автоматизация бизнеса: ИИ-агент за 2 недели", "https://kurs.alfabank.ru/courses/avtomatizaciya-biznesa-ii-agent-za-2-nedeli/"),
@@ -1534,70 +1534,273 @@ def concise_feedback_v10(g):
     return f"{heading}\n\n{esc(note)}\n\n{result}\n\nПодробности — /stats"
 
 
+def management_diagnosis_v11(g):
+    """Explain *why* one learning recommendation fits this exact playthrough.
+
+    No random weights, labels, industry stereotypes or unrelated catalogue picks.
+    Select the strongest observed risk, using game ledger and saved decisions.
+    If no meaningful loss occurred, recommend a growth opportunity rather than
+    inventing an error.
+    """
+    history = g["history"]
+    months = g["monthly"]
+    strength, _, _ = personal_review_v11(g)
+    candidates = []
+
+    def add(priority, course, category, evidence, next_step):
+        candidates.append((priority, len(candidates), {
+            "course": course, "category": category, "evidence": evidence,
+            "next_step": next_step, "strength": strength,
+        }))
+
+    # 5th decision: relationship with a real customer.
+    client = history[4]
+    trust_loss = -client.get("trust_delta", 0)
+    if trust_loss > 0:
+        add(100 + min(20, trust_loss), "negotiation", "Общение с клиентами",
+            f"Вы ответили клиенту: «{client['choice'].strip('«»')}». "
+            f"Доверие снизилось на {trust_loss} пунктов.",
+            "В следующий раз предложите клиенту понятный вариант решения "
+            "и согласуйте ожидания, прежде чем закрывать обращение.")
+
+    # 6th decision: money spent on acquiring new customers. Changes between
+    # months are observations, not proof of advertising attribution.
+    campaign = history[5]
+    campaign_profit = campaign.get("profit_delta")
+    campaign_orders = campaign.get("orders_delta")
+    if campaign_profit is not None and campaign_profit < 0:
+        add(75 + min(18, int(abs(campaign_profit) / 20000)), "growth",
+            "Окупаемость продвижения",
+            f"После решения «{campaign['choice'].strip('«»')}» прибыль месяца "
+            f"стала на {rub(abs(campaign_profit))} меньше, чем в предыдущем месяце."
+            + (f" Продажи изменились на {counted_units(g, campaign_orders)}."
+               if campaign_orders is not None and campaign_orders > 0 else ""),
+            "Перед повторением кампании сравните дополнительные заказы, "
+            "маржу с заказа и стоимость продвижения. По одной динамике "
+            "прибыли нельзя доказать эффект рекламы.")
+
+    # First-month economics: product + price. This is a direct model result.
+    first_month = months[0]
+    if first_month["profit"] < 0:
+        add(85 + min(10, int(abs(first_month["profit"]) / 50000)), "plan",
+            "Финансовая модель",
+            f"После выбора цены «{history[1]['choice'].strip('«»')}» первый месяц "
+            f"закончился убытком {rub(abs(first_month['profit']))}.",
+            "До следующего запуска посчитайте маржу с продажи, "
+            "постоянные расходы и объём продаж для безубыточности.")
+
+    # Operating capacity is a real constraint, even for a profitable business.
+    lost = max((m.get("lost", 0) for m in months), default=0)
+    if lost:
+        overload_month = max(months, key=lambda m: m.get("lost", 0))
+        lost_share = lost / max(1, overload_month.get("demand", 0))
+        if lost_share >= .10:
+            digital_work = g["business"] in ("app", "agency", "school", "ecom")
+            add(68 + int(12 * min(1, lost_share)),
+                "aifund" if digital_work else "plan",
+                "Ограничение мощности",
+                f"В {overload_month['month']}-м игровом месяце спрос превышал "
+                f"возможности бизнеса: не удалось выполнить {counted_units(g, lost)}.",
+                ("Проверьте, какие повторяющиеся задачи можно упростить "
+                 "или автоматизировать, прежде чем усиливать продвижение."
+                 if digital_work else
+                 "Сравните стоимость увеличения мощности с маржой "
+                 "от заказов, которые сейчас не удаётся выполнить."))
+
+    # Financial safety: do not confuse capex and accounting profit.
+    if g["cash"] < g["capital"] * .30:
+        add(82, "plan", "Запас денег",
+            f"К концу игры на счёте осталось {rub(g['cash'])} "
+            f"при стартовом запасе {rub(g['capital'])}.",
+            "Составьте денежный план: учтите вложения, ежемесячные "
+            "расходы и резерв на непредвиденные ситуации.")
+
+    # If the user made financially sound choices, avoid a fake 'mistake'.
+    if not candidates:
+        add(1, "growth", "Следующий этап роста",
+            f"Вы завершили игру с прибылью {rub(months[-1]['profit'])} "
+            "в последнем месяце и не столкнулись с явной критической ошибкой.",
+            "Проверьте ещё один канал привлечения небольшим тестом "
+            "и сравните доход от новых заказов с расходами.")
+
+    _, _, selected = max(candidates, key=lambda c: (c[0], -c[1]))
+    return selected
+
+
+COURSE_VALUE_V11 = {
+    "plan": "Научиться рассчитывать расходы, доходы и финансовый запас до нового вложения.",
+    "growth": "Разобраться, как выбирать каналы привлечения и оценивать результат продвижения.",
+    "negotiation": "Подготовиться к сложным разговорам и согласовывать условия с клиентами.",
+    "aifund": "Узнать, какие повторяющиеся задачи бизнеса можно ускорить с помощью нейросетей.",
+}
+
+
 def suggested_course_v10(g):
-    """Select one course tied to the most tangible weak decision."""
-    reasons = personal_review_v11(g)[2]
-    key = reasons[0][0] if reasons else "plan"
-    if key not in COURSE_V8:
-        key = "plan"
+    """Keep the two-value public API, but derive it from a grounded diagnosis."""
+    key = management_diagnosis_v11(g)["course"]
     return COURSE_V8[key]
 
 
+def full_decision_review_v11(g):
+    """An optional editorial-friendly review; not a mandatory wall of text."""
+    lines = ["🔎 <b>Разбор всех шести решений</b>",
+             "Так изменялись показатели учебной модели после ваших действий."]
+    for h in g["history"][:ROUNDS]:
+        stage = h["stage"]
+        label = h["choice"].strip("«»")
+        lines.extend(["", f"<b>{stage}/6 · {esc(label)}</b>"])
+        note = str(h.get("consequence", "")).splitlines()[0].strip()
+        if len(note) > 190:
+            note = note[:187].rsplit(" ", 1)[0] + "…"
+        lines.append(esc(note))
+        if stage == 1:
+            lines.append(f"Вложения в запуск: {rub(h.get('investment_delta', 0))}.")
+        elif stage == 2:
+            lines.append(f"Первый месяц: прибыль {rub(g['monthly'][0]['profit'])}.")
+        else:
+            delta = h.get("profit_delta")
+            if delta is not None:
+                if delta > 0:
+                    lines.append(f"Прибыль месяца выросла на {rub(delta)}.")
+                elif delta < 0:
+                    lines.append(f"Прибыль месяца снизилась на {rub(abs(delta))}.")
+                else:
+                    lines.append("Прибыль месяца осталась прежней.")
+            trust = h.get("trust_delta", 0)
+            if trust:
+                lines.append(f"Доверие: {'+' if trust > 0 else ''}{trust} пунктов.")
+    lines.extend(["", "<i>Сравнение с прошлым месяцем показывает динамику, "
+                    "а не доказывает эффект одного решения. "
+                    "Полные суммы и расходы — /stats.</i>"])
+    return "\n".join(lines)
+
+
 def final_page_v10(g, page):
-    status, lead, _ = final_status_v9(g)
-    strength, weakness, _ = personal_review_v11(g)
+    status, _, _ = final_status_v9(g)
+    diagnosis = management_diagnosis_v11(g)
+    course_name, course_url = suggested_course_v10(g)
+    linked_name = (
+        f'<a href="{esc(tracked_url(course_url, g))}">{esc(course_name)}</a>'
+    )
     if page == "result":
         total = sum(m["profit"] for m in g["monthly"]) - g.get("crisis_expense", 0)
         style = profile_v8(g)[0]
         return (
             f"🏁 <b>{esc(sector(g)['name'])} · Итоги пяти месяцев</b>\n\n"
             f"<b>{esc(status)}</b>\n"
-            f"💰 Результат: {rub(total)}\n"
+            f"💰 Прибыль за игру: {rub(total)}\n"
+            f"💼 На счёте: {rub(g['cash'])}\n"
             f"🧭 Стиль управления: {esc(style)}\n\n"
-            "Это результат учебной модели, а не прогноз для реального бизнеса.\n"
-            "Перешлите результат другу и сравните решения."
+            "Дальше — разбор ваших реальных решений и одна рекомендация.\n"
+            "<i>Цифры условные, это не прогноз для реального бизнеса.</i>"
         )
     if page == "lesson":
         return (
-            "🎯 <b>Главный вывод из ваших решений</b>\n\n"
-            f"{esc(weakness)}\n\n"
-            f"<b>Что получилось:</b>\n{esc(strength)}\n\n"
-            "Полная история решений — /profile."
+            "🎯 <b>Ваш персональный разбор</b>\n\n"
+            f"<b>Что получилось:</b>\n{esc(diagnosis['strength'])}\n\n"
+            f"<b>Что стоит улучшить · {esc(diagnosis['category'])}:</b>\n"
+            f"{esc(diagnosis['evidence'])}\n\n"
+            f"<b>Практический шаг:</b>\n{esc(diagnosis['next_step'])}\n\n"
+            "Хотите узнать, как повлияло каждое решение? Откройте полный разбор."
         )
+    if page == "details":
+        return full_decision_review_v11(g)
     if page == "course":
-        course_name, _ = suggested_course_v10(g)
         return (
-            "📚 <b>Один следующий шаг</b>\n\n"
-            f"По вашим решениям рекомендуем курс <b>«{esc(course_name)}»</b>.\n\n"
-            "Промокод <code>Симулятор</code> даёт скидку 20% на платный "
-            "контент Альфа-Курса. Проверьте применение скидки перед оплатой."
+            "📚 <b>Ваш следующий шаг — один конкретный курс</b>\n\n"
+            f"<b>Почему он:</b>\n{esc(diagnosis['evidence'])}\n\n"
+            f"Рекомендуем {linked_name}.\n\n"
+            f"<b>Чем поможет:</b>\n{esc(COURSE_VALUE_V11[diagnosis['course']])}\n\n"
+            f"<b>Что попробовать в бизнесе:</b>\n{esc(diagnosis['next_step'])}\n\n"
+            "Промокод <code>Симулятор</code> — скидка 20% на платный "
+            "контент Альфа-Курса. Убедитесь, что скидка применена при оплате."
         )
     raise ValueError("Неизвестный экран финала")
 
 
+END_PAGE_CODES_V11 = {"result": "r", "lesson": "l", "details": "d", "course": "c"}
+END_CODE_PAGES_V11 = {v: k for k, v in END_PAGE_CODES_V11.items()}
+
+
+def portable_final_v11(g, page):
+    """Final buttons also survive a free Render service restart."""
+    path = game_history_v10(g)
+    if not g["finished"] or len(path) != ROUNDS or page not in END_PAGE_CODES_V11:
+        raise ValueError("Incomplete or invalid final game")
+    callback = f"end2:{g['business']}:{g['seed']}:{path}:{END_PAGE_CODES_V11[page]}"
+    if len(callback.encode("utf-8")) > 64:
+        raise ValueError("Final callback exceeds Telegram limit")
+    return callback
+
+
+def decode_final_v11(data):
+    parts = data.split(":")
+    if len(parts) != 5 or parts[0] != "end2":
+        raise ValueError("Invalid final button")
+    _, sector_key, seed_string, path, code = parts
+    if sector_key not in BUSINESSES or not seed_string.isascii() or not seed_string.isdecimal():
+        raise ValueError("Invalid business or seed")
+    seed = int(seed_string)
+    if not 0 < seed < 1000000000:
+        raise ValueError("Invalid game seed")
+    if len(path) != ROUNDS or any(c not in "01234" for c in path):
+        raise ValueError("Invalid game history")
+    if code not in END_CODE_PAGES_V11:
+        raise ValueError("Invalid final page")
+    return sector_key, seed, path, END_CODE_PAGES_V11[code]
+
+
+def replay_finished_v11(uid, business, seed, path):
+    g = create_game(uid, "new", business)
+    g["seed"] = seed
+    if len(path) != ROUNDS:
+        raise ValueError("Invalid final history")
+    for digit in path:
+        index = int(digit)
+        if not 0 <= index < len(stage_choices(g)):
+            raise ValueError("Invalid final decision")
+        apply_action(g, index)
+    if not g["finished"] or len(g["history"]) != ROUNDS:
+        raise ValueError("Game not finished")
+    return g
+
+
 def final_keyboard_v10(g, page, bot_username=None):
     if page == "result":
-        buttons = [[InlineKeyboardButton("Разобрать мои решения", callback_data="end:lesson")]]
+        buttons = [[InlineKeyboardButton(
+            "Разобрать мои решения",
+            callback_data=portable_final_v11(g, "lesson")
+        )]]
         if bot_username:
-            text_to_share = (
-                f"Я прошёл бизнес-симулятор Альфа-Курса: "
-                f"{final_status_v9(g)[0]}. А какой результат будет у вас?"
-            )
             url = "https://t.me/share/url?" + urlencode({
                 "url": f"https://t.me/{bot_username}",
-                "text": text_to_share,
+                "text": f"Я прошёл бизнес-симулятор Альфа-Курса: "
+                        f"{final_status_v9(g)[0]}. А какой результат будет у вас?",
             })
             buttons.append([InlineKeyboardButton("Поделиться результатом", url=url)])
         return InlineKeyboardMarkup(buttons)
     if page == "lesson":
         return InlineKeyboardMarkup([
-            [InlineKeyboardButton("Моя рекомендация", callback_data="end:course")],
-            [InlineKeyboardButton("К результату", callback_data="end:result")],
+            [InlineKeyboardButton("Посмотреть рекомендованный курс",
+                                  callback_data=portable_final_v11(g, "course"))],
+            [InlineKeyboardButton("Разбор всех 6 решений",
+                                  callback_data=portable_final_v11(g, "details"))],
+            [InlineKeyboardButton("К результату",
+                                  callback_data=portable_final_v11(g, "result"))],
+        ])
+    if page == "details":
+        return InlineKeyboardMarkup([
+            [InlineKeyboardButton("Моя рекомендация",
+                                  callback_data=portable_final_v11(g, "course"))],
+            [InlineKeyboardButton("К персональному разбору",
+                                  callback_data=portable_final_v11(g, "lesson"))],
         ])
     _, url = suggested_course_v10(g)
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("Перейти к курсу", url=tracked_url(url, g))],
-        [InlineKeyboardButton("К моему результату", callback_data="end:result")],
+        [InlineKeyboardButton("Открыть рекомендованный курс",
+                              url=tracked_url(url, g))],
+        [InlineKeyboardButton("К разбору решений",
+                              callback_data=portable_final_v11(g, "lesson"))],
         [InlineKeyboardButton("Сыграть заново", callback_data="reset")],
     ])
 
