@@ -27,4 +27,4 @@ jobs:
       - name: Python syntax
         run: python -m py_compile bot.py coffee_model.py industry_model.py tests/test_v10.py
       - name: Validate v10 flows
-        run: python tests/test_v10.py
+        run: PYTHONPATH=. python tests/test_v10.py
