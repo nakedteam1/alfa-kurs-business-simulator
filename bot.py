@@ -34,8 +34,8 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 LOG = logging.getLogger("alfa-simulator")
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN")
-SAVE = Path(os.getenv("GAME_STATE_PATH", str(Path(__file__).with_name("simulator_v9_games.json"))))
-VERSION = 9
+SAVE = Path(os.getenv("GAME_STATE_PATH", str(Path(__file__).with_name("simulator_v10_games.json"))))
+VERSION = 10
 ROUNDS = 6
 PROMO = "Симулятор"
 CATALOG = "https://kurs.alfabank.ru/courses/"
@@ -2058,7 +2058,10 @@ async def configure_commands(app):
 def main():
     if not TOKEN:
         raise SystemExit("В .env нет TELEGRAM_BOT_TOKEN. Сохраните прежний файл .env с токеном.")
-    smokecheck_v8()
+    # The full gameplay audit runs in GitHub Actions. Do not block webhook
+    # registration for ~40 seconds during Render cold starts.
+    if os.getenv("RUN_STARTUP_SMOKECHECK") == "1" or os.getenv("RUN_FULL_SMOKECHECK") == "1":
+        smokecheck_v8()
     if os.getenv("RUN_FULL_SMOKECHECK") == "1":
         deepcheck_v9()
         audit_coffee_full()
