@@ -953,15 +953,66 @@ def industry_keyboard():
     return InlineKeyboardMarkup(rows)
 
 
+def portable_action_v10(g, selection):
+    """Self-contained replay token, small enough for Telegram's 64-byte callback limit.
+
+    Free Render instances may lose their local game JSON across deploys or sleep.
+    The callback stores business, game nonce and preceding answer indices so the
+    same deterministic game can be replayed if the file is gone.
+    """
+    history = "".join(str(h["choice_index"]) for h in g["history"])
+    if len(history) != g["stage"]:
+        raise ValueError("Missing choice history in a v10 game")
+    token = f"v10:{g['business']}:{g['seed']}:{history or '-'}:{selection}"
+    if len(token.encode("utf-8")) > 64:
+        raise ValueError("Telegram callback token too long")
+    return token
+
+
+def decode_action_v10(token):
+    """Return validated (business, nonce, preceding choices, selected choice)."""
+    parts = token.split(":")
+    if len(parts) != 5 or parts[0] != "v10":
+        raise ValueError("Bad action token")
+    _, business, seed_string, history_string, selected_string = parts
+    if business not in BUSINESSES or not seed_string.isascii() or not seed_string.isdecimal():
+        raise ValueError("Bad game id")
+    if history_string == "-":
+        history_string = ""
+    if len(history_string) >= ROUNDS or any(c not in "01234" for c in history_string):
+        raise ValueError("Invalid action history")
+    if len(selected_string) != 1 or selected_string not in "01234":
+        raise ValueError("Invalid option")
+    seed = int(seed_string)
+    if not (0 < seed < 1000000000):
+        raise ValueError("Invalid game nonce")
+    return business, seed, history_string, int(selected_string)
+
+
+def replay_action_v10(uid, business, seed, history):
+    """Restore a game exactly to the point represented by its next button."""
+    game = create_game(uid, "new", business)
+    game["seed"] = seed
+    for digit in history:
+        choice = int(digit)
+        if not 0 <= choice < len(stage_choices(game)):
+            raise ValueError("Invalid archived decision")
+        apply_action(game, choice)
+    if game["finished"] or game["stage"] != len(history):
+        raise ValueError("Invalid archived game stage")
+    return game
+
+
+def game_history_v10(g):
+    return "".join(str(h.get("choice_index", "?")) for h in g.get("history", []))
+
+
 def choice_keyboard(g):
-    """Minimal action-only keyboard: no spoilers, hints or sales interruptions."""
-    buttons = [
-        [InlineKeyboardButton(label, callback_data=(
-            f"act:{g['stage']}:{i}:{g['seed']}"
-        ))]
-        for i,(label,_) in enumerate(stage_choices(g))
-    ]
-    return InlineKeyboardMarkup(buttons)
+    """Only actions in the message; their callback can restore lost game state."""
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton(label, callback_data=portable_action_v10(g, i))]
+        for i, (label, _) in enumerate(stage_choices(g))
+    ])
 
 
 def final_keyboard(g):
@@ -1693,6 +1744,11 @@ async def welcome(message):
     )
 
 async def newgame(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    games = context.application.bot_data["games"]
+    previous = games.pop(update.effective_user.id, None)
+    if previous:
+        context.user_data.setdefault("retired_game_seeds", set()).add(previous["seed"])
+        save_games(games)
     await welcome(update.effective_message)
 
 
@@ -1762,6 +1818,10 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                        reply_markup=admin_keyboard())
         return
     if data == "reset":
+        previous = games.pop(uid, None)
+        if previous:
+            context.user_data.setdefault("retired_game_seeds", set()).add(previous["seed"])
+            save_games(games)
         await welcome(q.message)
     elif data.startswith("mode:"):
         mode = data.split(":", 1)[1]
@@ -1815,29 +1875,98 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 [InlineKeyboardButton("Подписка Курс+", url=tracked_url(PLUS, g))],
             ]),
         )
-    elif data.startswith("act:"):
-        if not g or g["finished"]:
-            return await q.message.reply_text("Эта игра завершена. Чтобы начать новую, отправьте /newgame.")
-        try:
-            fields=data.split(":")
-            if len(fields) not in (3,4):
-                return
-            _, stage_s, ix_s = fields[:3]
-            stage, ix = int(stage_s), int(ix_s)
-            if g["business"] in BUSINESSES:
-                if len(fields)!=4 or fields[3]!=str(g["seed"]):
+    elif data.startswith(("v10:", "act:")):
+        if data.startswith("v10:"):
+            try:
+                business, nonce, path, ix = decode_action_v10(data)
+            except ValueError:
+                return await q.message.reply_text("Эта кнопка устарела. Откройте игру через /start.")
+
+            if nonce in context.user_data.get("retired_game_seeds", set()):
+                return await q.message.reply_text(
+                    "Вы уже начали новую игру. Используйте кнопки в последнем сообщении."
+                )
+            if g and (g["business"] != business or g["seed"] != nonce):
+                return await q.message.reply_text(
+                    "Это кнопка из другой партии. Продолжите актуальную игру через /start."
+                )
+
+            # If the Render filesystem was reset, recover the entire game from
+            # the previous answers held in the Telegram button itself.
+            if not g or g["stage"] < len(path):
+                try:
+                    g = replay_action_v10(uid, business, nonce, path)
+                except (ValueError, IndexError, AssertionError, KeyError):
+                    LOG.exception("Cannot replay v10 callback")
                     return await q.message.reply_text(
-                        "Эта кнопка относится к другой игре. Откройте актуальную игру командой /start.")
-        except (ValueError, TypeError):
-            return
+                        "Не удалось восстановить игру. Начните новую через /newgame."
+                    )
+                games[uid] = g
+                save_games(games)
+                LOG.info("Recovered v10 game from callback: sector=%s stage=%s", business, g["stage"])
+            else:
+                if game_history_v10(g)[:len(path)] != path:
+                    return await q.message.reply_text(
+                        "Эта кнопка относится к другой цепочке решений. Откройте /start."
+                    )
+                if g["stage"] > len(path):
+                    try:
+                        await q.edit_message_reply_markup(reply_markup=None)
+                    except BadRequest:
+                        pass
+                    if g["finished"]:
+                        return await q.message.reply_text(
+                            final_page_v10(g, "result"),
+                            parse_mode=ParseMode.HTML,
+                            reply_markup=final_keyboard_v10(g, "result"),
+                        )
+                    await q.message.reply_text("Этот выбор уже учтён. Показываю актуальный раунд.")
+                    return await send_scene(q.message, g)
+            stage = len(path)
+        else:
+            # Buttons from v9 / the first v10 deployment did not carry enough
+            # history to recover a game after a Render restart.
+            if not g:
+                return await q.message.reply_text(
+                    "После перезапуска сервиса сохранение старой игры недоступно. "
+                    "Новые игры восстанавливаются автоматически. Начните через /newgame.",
+                    reply_markup=InlineKeyboardMarkup([
+                        [InlineKeyboardButton("Начать игру", callback_data="reset")]
+                    ]),
+                )
+            if g["finished"]:
+                return await q.message.reply_text(
+                    final_page_v10(g, "result"),
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=final_keyboard_v10(g, "result"),
+                )
+            try:
+                fields = data.split(":")
+                if len(fields) != 4:
+                    return
+                _, stage_s, ix_s, nonce_s = fields
+                stage, ix = int(stage_s), int(ix_s)
+                if nonce_s != str(g["seed"]):
+                    return await q.message.reply_text(
+                        "Это кнопка от другой игры. Актуальная игра доступна через /start."
+                    )
+            except (ValueError, TypeError):
+                return
+
+        if g["finished"]:
+            return await q.message.reply_text(
+                final_page_v10(g, "result"),
+                parse_mode=ParseMode.HTML,
+                reply_markup=final_keyboard_v10(g, "result"),
+            )
         if stage != g["stage"]:
-            return await q.message.reply_text("Вы уже сделали этот выбор. Выберите действие в последнем сообщении игры.")
+            return await q.message.reply_text("Этот выбор уже обработан. Продолжите через /start.")
         choices = stage_choices(g)
         if not 0 <= ix < len(choices):
             return
         try:
             await q.edit_message_reply_markup(reply_markup=None)
-        except Exception:
+        except BadRequest:
             pass
         apply_action(g, ix)
         save_games(games)
@@ -1857,10 +1986,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
-            if g["business"] not in BUSINESSES and g["stage"] in (2,4):
-                await q.message.reply_photo(photo=graphic_v8(g), caption="Как меняется прибыль")
             await send_scene(q.message, g)
-
 
 def start_health_server():
     """Health endpoint required for Render Web Service."""
