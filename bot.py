@@ -1866,10 +1866,6 @@ def full_decision_review_v11(g):
 def final_page_v10(g, page):
     status, _, _ = final_status_v9(g)
     diagnosis = management_diagnosis_v11(g)
-    course_name, course_url = suggested_course_v10(g)
-    linked_name = (
-        f'<a href="{esc(tracked_url(course_url, g))}">{esc(course_name)}</a>'
-    )
     if page == "result":
         total = sum(m["profit"] for m in g["monthly"]) - g.get("crisis_expense", 0)
         style = profile_v8(g)[0]
@@ -1879,7 +1875,10 @@ def final_page_v10(g, page):
             f"💰 Прибыль за игру: {rub(total)}\n"
             f"💼 На счёте: {rub(g['cash'])}\n"
             f"🧭 Стиль управления: {esc(style)}\n\n"
-            "Дальше — разбор ваших реальных решений и одна рекомендация.\n"
+            f"🎯 <b>Главная точка роста: {esc(diagnosis['category'])}</b>\n"
+            f"{esc(diagnosis['evidence'])}\n\n"
+            "Ниже — курсы под ваши решения и Курс+. "
+            "Ничего дополнительно нажимать не нужно.\n"
             "<i>Цифры условные, это не прогноз для реального бизнеса.</i>"
         )
     if page == "lesson":
@@ -1889,24 +1888,46 @@ def final_page_v10(g, page):
             f"<b>Что стоит улучшить · {esc(diagnosis['category'])}:</b>\n"
             f"{esc(diagnosis['evidence'])}\n\n"
             f"<b>Практический шаг:</b>\n{esc(diagnosis['next_step'])}\n\n"
-            "Хотите узнать, как повлияло каждое решение? Откройте полный разбор."
+            "Три курса и подписка уже показаны в финале. "
+            "По желанию можно открыть разбор всех решений."
         )
     if page == "details":
         return full_decision_review_v11(g)
-    if page == "course":
-        return (
-            "📚 <b>Ваш следующий шаг — один конкретный курс</b>\n\n"
-            f"<b>Почему он:</b>\n{esc(diagnosis['evidence'])}\n\n"
-            f"Рекомендуем {linked_name}.\n\n"
-            f"<b>Чем поможет:</b>\n{esc(COURSE_VALUE_V11[diagnosis['course']])}\n\n"
-            f"<b>Что попробовать в бизнесе:</b>\n{esc(diagnosis['next_step'])}\n\n"
-            "Промокод <code>Симулятор</code> — скидка 20% на платный "
-            "контент Альфа-Курса. Убедитесь, что скидка применена при оплате."
-        )
+    if page in ("offers", "course"):
+        lines = [
+            "📚 <b>Ваши курсы по результатам игры</b>",
+            "Три направления, которые связаны с вашими решениями. "
+            "Первое — самое важное сейчас.",
+        ]
+        for index, item in enumerate(learning_paths_v12(g), start=1):
+            name = f'<a href="{esc(tracked_url(item["url"], g))}">{esc(item["name"])}</a>'
+            title = "Главная рекомендация" if index == 1 else "Дополнительно"
+            lines.extend([
+                "",
+                f"<b>{index}. {title}</b>",
+                name,
+                f"<b>Почему он:</b> {esc(item['why'])}",
+                f"<b>Чем поможет:</b> {esc(item['benefit'])}",
+            ])
+        plus_link = f'<a href="{esc(tracked_url(PLUS, g))}">Подписка Курс+</a>'
+        lines.extend([
+            "",
+            "➕ <b>Если хочется развиваться сразу в нескольких темах</b>",
+            plus_link,
+            esc(subscription_reason_v12(g)),
+            "",
+            "🎁 <b>Промокод «Симулятор» — скидка 20% на платный контент.</b> "
+            "Проверьте применимость и итоговую цену при оформлении. "
+            "Состав подписки и отдельных курсов может различаться.",
+            "",
+            "Все ссылки активны: можно открыть нужный курс или подписку "
+            "прямо из этого сообщения."
+        ])
+        return "\n".join(lines)
     raise ValueError("Неизвестный экран финала")
 
 
-END_PAGE_CODES_V11 = {"result": "r", "lesson": "l", "details": "d", "course": "c"}
+END_PAGE_CODES_V11 = {"result": "r", "lesson": "l", "details": "d", "course": "c", "offers": "o"}
 END_CODE_PAGES_V11 = {v: k for k, v in END_PAGE_CODES_V11.items()}
 
 
@@ -1955,10 +1976,12 @@ def replay_finished_v11(uid, business, seed, path):
 
 def final_keyboard_v10(g, page, bot_username=None):
     if page == "result":
-        buttons = [[InlineKeyboardButton(
-            "Разобрать мои решения",
-            callback_data=portable_final_v11(g, "lesson")
-        )]]
+        buttons = [
+            [InlineKeyboardButton("Подробный разбор игры",
+                                  callback_data=portable_final_v11(g, "lesson"))],
+            [InlineKeyboardButton("Курсы и Курс+",
+                                  callback_data=portable_final_v11(g, "offers"))],
+        ]
         if bot_username:
             url = "https://t.me/share/url?" + urlencode({
                 "url": f"https://t.me/{bot_username}",
@@ -1969,33 +1992,43 @@ def final_keyboard_v10(g, page, bot_username=None):
         return InlineKeyboardMarkup(buttons)
     if page == "lesson":
         return InlineKeyboardMarkup([
-            [InlineKeyboardButton("Посмотреть рекомендованный курс",
-                                  callback_data=portable_final_v11(g, "course"))],
             [InlineKeyboardButton("Разбор всех 6 решений",
                                   callback_data=portable_final_v11(g, "details"))],
+            [InlineKeyboardButton("Курсы под мои решения",
+                                  callback_data=portable_final_v11(g, "offers"))],
             [InlineKeyboardButton("К результату",
                                   callback_data=portable_final_v11(g, "result"))],
         ])
     if page == "details":
         return InlineKeyboardMarkup([
-            [InlineKeyboardButton("Моя рекомендация",
-                                  callback_data=portable_final_v11(g, "course"))],
+            [InlineKeyboardButton("Мои курсы и Курс+",
+                                  callback_data=portable_final_v11(g, "offers"))],
             [InlineKeyboardButton("К персональному разбору",
                                   callback_data=portable_final_v11(g, "lesson"))],
         ])
-    _, url = suggested_course_v10(g)
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton("Открыть рекомендованный курс",
-                              url=tracked_url(url, g))],
-        [InlineKeyboardButton("К разбору решений",
-                              callback_data=portable_final_v11(g, "lesson"))],
-        [InlineKeyboardButton("Сыграть заново", callback_data="reset")],
-    ])
+    if page in ("offers", "course"):
+        buttons = [
+            [InlineKeyboardButton(
+                f"{index}. Открыть курс" if index > 1 else "1. Главный курс",
+                url=tracked_url(item["url"], g)
+            )]
+            for index, item in enumerate(learning_paths_v12(g), start=1)
+        ]
+        buttons += [
+            [InlineKeyboardButton("Курс+ — посмотреть подписку",
+                                  url=tracked_url(PLUS, g))],
+            [InlineKeyboardButton("Разобрать все мои решения",
+                                  callback_data=portable_final_v11(g, "details"))],
+            [InlineKeyboardButton("Сыграть заново", callback_data="reset")],
+        ]
+        return InlineKeyboardMarkup(buttons)
+    raise ValueError("Неизвестный экран финала")
 
 
 def final_messages_v8(g):
-    """Compatible export for tests and editorial review."""
-    return [final_page_v10(g, name) for name in ("result", "lesson", "course")]
+    """Compatible three-message export for checks and editorial review."""
+    return [final_page_v10(g, name) for name in ("result", "lesson", "offers")]
+
 
 def load_games():
     try:
