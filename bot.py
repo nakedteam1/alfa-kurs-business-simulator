@@ -1508,7 +1508,7 @@ def concise_feedback_v10(g):
     """One narrative result and up to two numbers. Full accounting stays in /stats."""
     h = g["history"][-1]
     note = str(h.get("consequence", "")).splitlines()[0].strip()
-    limit = 150 if g["stage"] in (3, 5) else 245
+    limit = 130 if g["stage"] in (3, 5) else 245
     if len(note) > limit:
         cut = note.rfind(". ", 0, limit)
         if cut > 80:
@@ -1819,11 +1819,7 @@ def learning_hint_v12(g):
     key = "growth" if g["stage"] == 3 else "negotiation"
     name, url = COURSE_V8[key]
     short = "продвижение" if key == "growth" else "переговоры с клиентами"
-    return (
-        f"\n\n💡 По теме решения: "
-        f'<a href="{esc(tracked_url(url, g))}">{esc(short)}</a>. '
-        "Игра продолжается."
-    )
+    return f'\n\n💡 <a href="{esc(tracked_url(url, g))}">{esc(short)}</a>'
 
 
 def suggested_course_v10(g):
