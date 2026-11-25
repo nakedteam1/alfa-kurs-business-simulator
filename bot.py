@@ -1531,7 +1531,7 @@ def concise_feedback_v10(g):
     lost = m.get("lost", 0)
     if lost:
         result += f"\nНе удалось выполнить {lost} заказов из-за ограничения мощности."
-    return f"{heading}\n\n{esc(note)}\n\n{result}\n\nПодробности — /stats"
+    return f"{heading}\n\n{esc(note)}\n\n{result}\n\nПодробности — /stats" + learning_hint_v12(g)
 
 
 def management_diagnosis_v11(g):
@@ -1647,6 +1647,180 @@ COURSE_VALUE_V11 = {
     "negotiation": "Подготовиться к сложным разговорам и согласовывать условия с клиентами.",
     "aifund": "Узнать, какие повторяющиеся задачи бизнеса можно ускорить с помощью нейросетей.",
 }
+
+
+def learning_paths_v12(g):
+    """Three complementary learning paths linked to observed game decisions.
+
+    A primary path comes from the existing evidence-based diagnosis.
+    The other two cover different decisions, not random industry stereotypes.
+    Buying several separate courses is not assumed necessary.
+    """
+    if not g.get("finished") or len(g["history"]) != ROUNDS:
+        raise ValueError("Recommendations require a completed game")
+    history = g["history"]
+    primary = management_diagnosis_v11(g)
+    candidates = []
+
+    def add(key, priority, evidence):
+        if key in COURSE_VALUE_V11 and key in COURSE_V8:
+            candidates.append((priority, key, evidence))
+
+    # Pricing / financial model (first paid month).
+    first = g["monthly"][0]
+    price_label = history[1]["choice"].strip("«»")
+    if first["profit"] < 0:
+        finance_reason = (
+            f"При цене «{price_label}» первый месяц завершился убытком "
+            f"{rub(abs(first['profit']))}. Курс поможет проверить точку безубыточности."
+        )
+        finance_priority = 82
+    elif g["cash"] < g["capital"] * .3:
+        finance_reason = (
+            f"Вы начали с {rub(g['capital'])}, а завершили с {rub(g['cash'])} "
+            "на счёте. Важно отделять прибыль от денег для следующего месяца."
+        )
+        finance_priority = 76
+    else:
+        finance_reason = (
+            f"В первый месяц при выбранной цене «{price_label}» прибыль "
+            f"составила {rub(first['profit'])}. Курс поможет планировать "
+            "следующие вложения, не теряя запас денег."
+        )
+        finance_priority = 30
+    add("plan", finance_priority, finance_reason)
+
+    # Customer relationship (fifth decision) with measured direct trust delta.
+    client = history[4]
+    trust_delta = int(client.get("trust_delta", 0))
+    client_choice = client["choice"].strip("«»")
+    if trust_delta < 0:
+        customer_reason = (
+            f"Вы ответили клиенту: «{client_choice}». В модели доверие "
+            f"снизилось на {abs(trust_delta)} пунктов. "
+            "Здесь помогут навыки сложных переговоров."
+        )
+        customer_priority = 86
+    elif trust_delta > 0:
+        customer_reason = (
+            f"Решение «{client_choice}» повысило доверие на "
+            f"{trust_delta} пунктов. Курс поможет закрепить "
+            "этот подход в сложных разговорах."
+        )
+        customer_priority = 34
+    else:
+        customer_reason = (
+            f"В разговоре с клиентом вы выбрали «{client_choice}». "
+            "Курс поможет точнее согласовывать ожидания."
+        )
+        customer_priority = 28
+    add("negotiation", customer_priority, customer_reason)
+
+    # Marketing (sixth decision): observed month-on-month result, never claim
+    # the full change was caused only by this single marketing decision.
+    campaign = history[5]
+    marketing_choice = campaign["choice"].strip("«»")
+    change = campaign.get("profit_delta")
+    if campaign.get("choice_index") == 3:
+        marketing_reason = (
+            f"В продвижении вы выбрали «{marketing_choice}». "
+            "Следующий шаг — проверить один канал небольшим тестом "
+            "и оценить стоимость привлечения."
+        )
+        marketing_priority = 44
+    elif change is not None and change < 0:
+        marketing_reason = (
+            f"В месяц после выбора «{marketing_choice}» прибыль была на "
+            f"{rub(abs(change))} ниже предыдущей. Курс поможет "
+            "отдельно проверить окупаемость продвижения."
+        )
+        marketing_priority = 74
+    else:
+        marketing_reason = (
+            f"Вы выбрали «{marketing_choice}» для продвижения. "
+            "Курс поможет сравнивать каналы по расходам, "
+            "марже и дополнительным заказам."
+        )
+        marketing_priority = 42
+    add("growth", marketing_priority, marketing_reason)
+
+    # AI must be motivated by a real operational bottleneck, not merely a
+    # digital sector label. This is an opportunity, not a guaranteed saving.
+    lost = max((m.get("lost", 0) for m in g["monthly"]), default=0)
+    work = history[2]
+    manual_process = work.get("choice_index") == 3
+    if g["business"] in ("app", "agency", "school", "ecom") and (lost or manual_process):
+        if lost:
+            ai_reason = (
+                f"За один из месяцев бизнес не выполнил до "
+                f"{counted_units(g, lost)} из-за нехватки мощности. "
+                "ИИ стоит протестировать на повторяющихся задачах, "
+                "не обещая автоматического роста прибыли."
+            )
+            ai_priority = 62
+        else:
+            ai_reason = (
+                f"В решении «{work['choice'].strip('«»')}» "
+                "вы сохранили текущий способ работы. "
+                "Можно проверить, какие повторяющиеся задачи "
+                "получится ускорить с помощью ИИ."
+            )
+            ai_priority = 51
+        add("aifund", ai_priority, ai_reason)
+
+    recommendations = [{
+        "key": primary["course"],
+        "name": COURSE_V8[primary["course"]][0],
+        "url": COURSE_V8[primary["course"]][1],
+        "why": primary["evidence"],
+        "benefit": COURSE_VALUE_V11[primary["course"]],
+        "primary": True,
+    }]
+    seen = {primary["course"]}
+    for _, key, evidence in sorted(candidates, key=lambda item: -item[0]):
+        if key in seen:
+            continue
+        recommendations.append({
+            "key": key, "name": COURSE_V8[key][0], "url": COURSE_V8[key][1],
+            "why": evidence, "benefit": COURSE_VALUE_V11[key],
+            "primary": False,
+        })
+        seen.add(key)
+        if len(recommendations) == 3:
+            break
+    assert len(recommendations) == 3, "Expected three distinct relevant courses"
+    return recommendations
+
+
+def subscription_reason_v12(g):
+    """Explain Kурс+ without suggesting individual paid courses are included."""
+    subjects = {
+        "plan": "финансы",
+        "growth": "продвижение",
+        "negotiation": "клиентский сервис",
+        "aifund": "ИИ и процессы",
+    }
+    topics = [subjects[item["key"]] for item in learning_paths_v12(g)]
+    return (
+        f"У вас возникли задачи сразу по нескольким направлениям: "
+        f"{', '.join(topics)}. Если хочется учиться постепенно, "
+        "посмотрите курсы и подкасты в Курс+. "
+        "Состав подписки отличается от каталога отдельных платных курсов."
+    )
+
+
+def learning_hint_v12(g):
+    """Optional, unobtrusive one-line link on two meaningful decisions."""
+    if g["stage"] not in (3, 5):
+        return ""
+    key = "growth" if g["stage"] == 3 else "negotiation"
+    name, url = COURSE_V8[key]
+    short = "продвижение" if key == "growth" else "переговоры с клиентами"
+    return (
+        f"\n\n💡 По теме решения: "
+        f'<a href="{esc(tracked_url(url, g))}">{esc(short)}</a>. '
+        "Продолжаем игру ниже."
+    )
 
 
 def suggested_course_v10(g):
