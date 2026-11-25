@@ -17,10 +17,10 @@ def check_cjm_v12():
                 feedback = bot.concise_feedback_v10(g)
                 assert len(feedback) < 650, (business, stage, len(feedback))
                 if g["stage"] in (3, 5):
-                    assert "По теме решения:" in feedback
+                    assert "💡 <a href=" in feedback
                     assert '<a href="https://kurs.alfabank.ru/courses/' in feedback
                 else:
-                    assert "По теме решения:" not in feedback
+                    assert "💡 <a href=" not in feedback
 
             assert g["finished"]
             paths = bot.learning_paths_v12(g)
