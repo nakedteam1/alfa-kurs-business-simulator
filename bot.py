@@ -1508,10 +1508,13 @@ def concise_feedback_v10(g):
     """One narrative result and up to two numbers. Full accounting stays in /stats."""
     h = g["history"][-1]
     note = str(h.get("consequence", "")).splitlines()[0].strip()
-    if len(note) > 245:
-        cut = note.rfind(". ", 0, 245)
-        if cut > 100:
+    limit = 130 if g["stage"] in (3, 5) else 245
+    if len(note) > limit:
+        cut = note.rfind(". ", 0, limit)
+        if cut > 80:
             note = note[:cut + 1]
+        else:
+            note = note[:limit - 1].rsplit(" ", 1)[0] + "…"
     heading = f"<b>{esc(h['choice'])}</b>"
     if not g["monthly"]:
         return f"{heading}\n\n{esc(note)}\n\n💰 На счёте: {rub(g['cash'])}"
@@ -1531,7 +1534,7 @@ def concise_feedback_v10(g):
     lost = m.get("lost", 0)
     if lost:
         result += f"\nНе удалось выполнить {lost} заказов из-за ограничения мощности."
-    return f"{heading}\n\n{esc(note)}\n\n{result}\n\nПодробности — /stats"
+    return f"{heading}\n\n{esc(note)}\n\n{result}\n\nПодробности — /stats" + learning_hint_v12(g)
 
 
 def management_diagnosis_v11(g):
@@ -1649,6 +1652,176 @@ COURSE_VALUE_V11 = {
 }
 
 
+def learning_paths_v12(g):
+    """Three complementary learning paths linked to observed game decisions.
+
+    A primary path comes from the existing evidence-based diagnosis.
+    The other two cover different decisions, not random industry stereotypes.
+    Buying several separate courses is not assumed necessary.
+    """
+    if not g.get("finished") or len(g["history"]) != ROUNDS:
+        raise ValueError("Recommendations require a completed game")
+    history = g["history"]
+    primary = management_diagnosis_v11(g)
+    candidates = []
+
+    def add(key, priority, evidence):
+        if key in COURSE_VALUE_V11 and key in COURSE_V8:
+            candidates.append((priority, key, evidence))
+
+    # Pricing / financial model (first paid month).
+    first = g["monthly"][0]
+    price_label = history[1]["choice"].strip("«»")
+    if first["profit"] < 0:
+        finance_reason = (
+            f"При цене «{price_label}» первый месяц завершился убытком "
+            f"{rub(abs(first['profit']))}. Курс поможет проверить точку безубыточности."
+        )
+        finance_priority = 82
+    elif g["cash"] < g["capital"] * .3:
+        finance_reason = (
+            f"Вы начали с {rub(g['capital'])}, а завершили с {rub(g['cash'])} "
+            "на счёте. Важно отделять прибыль от денег для следующего месяца."
+        )
+        finance_priority = 76
+    else:
+        finance_reason = (
+            f"В первый месяц при выбранной цене «{price_label}» прибыль "
+            f"составила {rub(first['profit'])}. Курс поможет планировать "
+            "следующие вложения, не теряя запас денег."
+        )
+        finance_priority = 30
+    add("plan", finance_priority, finance_reason)
+
+    # Customer relationship (fifth decision) with measured direct trust delta.
+    client = history[4]
+    trust_delta = int(client.get("trust_delta", 0))
+    client_choice = client["choice"].strip("«»")
+    if trust_delta < 0:
+        customer_reason = (
+            f"Вы ответили клиенту: «{client_choice}». В модели доверие "
+            f"снизилось на {abs(trust_delta)} пунктов. "
+            "Здесь помогут навыки сложных переговоров."
+        )
+        customer_priority = 86
+    elif trust_delta > 0:
+        customer_reason = (
+            f"Решение «{client_choice}» повысило доверие на "
+            f"{trust_delta} пунктов. Курс поможет закрепить "
+            "этот подход в сложных разговорах."
+        )
+        customer_priority = 34
+    else:
+        customer_reason = (
+            f"В разговоре с клиентом вы выбрали «{client_choice}». "
+            "Курс поможет точнее согласовывать ожидания."
+        )
+        customer_priority = 28
+    add("negotiation", customer_priority, customer_reason)
+
+    # Marketing (sixth decision): observed month-on-month result, never claim
+    # the full change was caused only by this single marketing decision.
+    campaign = history[5]
+    marketing_choice = campaign["choice"].strip("«»")
+    change = campaign.get("profit_delta")
+    if campaign.get("choice_index") == 3:
+        marketing_reason = (
+            f"В продвижении вы выбрали «{marketing_choice}». "
+            "Следующий шаг — проверить один канал небольшим тестом "
+            "и оценить стоимость привлечения."
+        )
+        marketing_priority = 44
+    elif change is not None and change < 0:
+        marketing_reason = (
+            f"В месяц после выбора «{marketing_choice}» прибыль была на "
+            f"{rub(abs(change))} ниже предыдущей. Курс поможет "
+            "отдельно проверить окупаемость продвижения."
+        )
+        marketing_priority = 74
+    else:
+        marketing_reason = (
+            f"Вы выбрали «{marketing_choice}» для продвижения. "
+            "Курс поможет сравнивать каналы по расходам, "
+            "марже и дополнительным заказам."
+        )
+        marketing_priority = 42
+    add("growth", marketing_priority, marketing_reason)
+
+    # AI must be motivated by a real operational bottleneck, not merely a
+    # digital sector label. This is an opportunity, not a guaranteed saving.
+    lost = max((m.get("lost", 0) for m in g["monthly"]), default=0)
+    work = history[2]
+    manual_process = work.get("choice_index") == 3
+    if g["business"] in ("app", "agency", "school", "ecom") and (lost or manual_process):
+        if lost:
+            ai_reason = (
+                f"За один из месяцев бизнес не выполнил до "
+                f"{counted_units(g, lost)} из-за нехватки мощности. "
+                "ИИ стоит протестировать на повторяющихся задачах, "
+                "не обещая автоматического роста прибыли."
+            )
+            ai_priority = 62
+        else:
+            ai_reason = (
+                f"В решении «{work['choice'].strip('«»')}» "
+                "вы сохранили текущий способ работы. "
+                "Можно проверить, какие повторяющиеся задачи "
+                "получится ускорить с помощью ИИ."
+            )
+            ai_priority = 51
+        add("aifund", ai_priority, ai_reason)
+
+    recommendations = [{
+        "key": primary["course"],
+        "name": COURSE_V8[primary["course"]][0],
+        "url": COURSE_V8[primary["course"]][1],
+        "why": primary["evidence"],
+        "benefit": COURSE_VALUE_V11[primary["course"]],
+        "primary": True,
+    }]
+    seen = {primary["course"]}
+    for _, key, evidence in sorted(candidates, key=lambda item: -item[0]):
+        if key in seen:
+            continue
+        recommendations.append({
+            "key": key, "name": COURSE_V8[key][0], "url": COURSE_V8[key][1],
+            "why": evidence, "benefit": COURSE_VALUE_V11[key],
+            "primary": False,
+        })
+        seen.add(key)
+        if len(recommendations) == 3:
+            break
+    assert len(recommendations) == 3, "Expected three distinct relevant courses"
+    return recommendations
+
+
+def subscription_reason_v12(g):
+    """Explain Kурс+ without suggesting individual paid courses are included."""
+    subjects = {
+        "plan": "финансы",
+        "growth": "продвижение",
+        "negotiation": "клиентский сервис",
+        "aifund": "ИИ и процессы",
+    }
+    topics = [subjects[item["key"]] for item in learning_paths_v12(g)]
+    return (
+        f"У вас возникли задачи сразу по нескольким направлениям: "
+        f"{', '.join(topics)}. Если хочется учиться постепенно, "
+        "посмотрите курсы и подкасты в Курс+. "
+        "Состав подписки отличается от каталога отдельных платных курсов."
+    )
+
+
+def learning_hint_v12(g):
+    """Optional, unobtrusive one-line link on two meaningful decisions."""
+    if g["stage"] not in (3, 5):
+        return ""
+    key = "growth" if g["stage"] == 3 else "negotiation"
+    name, url = COURSE_V8[key]
+    short = "продвижение" if key == "growth" else "переговоры с клиентами"
+    return f'\n\n💡 <a href="{esc(tracked_url(url, g))}">{esc(short)}</a>'
+
+
 def suggested_course_v10(g):
     """Keep the two-value public API, but derive it from a grounded diagnosis."""
     key = management_diagnosis_v11(g)["course"]
@@ -1692,10 +1865,6 @@ def full_decision_review_v11(g):
 def final_page_v10(g, page):
     status, _, _ = final_status_v9(g)
     diagnosis = management_diagnosis_v11(g)
-    course_name, course_url = suggested_course_v10(g)
-    linked_name = (
-        f'<a href="{esc(tracked_url(course_url, g))}">{esc(course_name)}</a>'
-    )
     if page == "result":
         total = sum(m["profit"] for m in g["monthly"]) - g.get("crisis_expense", 0)
         style = profile_v8(g)[0]
@@ -1705,7 +1874,10 @@ def final_page_v10(g, page):
             f"💰 Прибыль за игру: {rub(total)}\n"
             f"💼 На счёте: {rub(g['cash'])}\n"
             f"🧭 Стиль управления: {esc(style)}\n\n"
-            "Дальше — разбор ваших реальных решений и одна рекомендация.\n"
+            f"🎯 <b>Главная точка роста: {esc(diagnosis['category'])}</b>\n"
+            f"{esc(diagnosis['evidence'])}\n\n"
+            "Ниже — курсы под ваши решения и Курс+. "
+            "Ничего дополнительно нажимать не нужно.\n"
             "<i>Цифры условные, это не прогноз для реального бизнеса.</i>"
         )
     if page == "lesson":
@@ -1715,24 +1887,46 @@ def final_page_v10(g, page):
             f"<b>Что стоит улучшить · {esc(diagnosis['category'])}:</b>\n"
             f"{esc(diagnosis['evidence'])}\n\n"
             f"<b>Практический шаг:</b>\n{esc(diagnosis['next_step'])}\n\n"
-            "Хотите узнать, как повлияло каждое решение? Откройте полный разбор."
+            "Три курса и подписка уже показаны в финале. "
+            "По желанию можно открыть разбор всех решений."
         )
     if page == "details":
         return full_decision_review_v11(g)
-    if page == "course":
-        return (
-            "📚 <b>Ваш следующий шаг — один конкретный курс</b>\n\n"
-            f"<b>Почему он:</b>\n{esc(diagnosis['evidence'])}\n\n"
-            f"Рекомендуем {linked_name}.\n\n"
-            f"<b>Чем поможет:</b>\n{esc(COURSE_VALUE_V11[diagnosis['course']])}\n\n"
-            f"<b>Что попробовать в бизнесе:</b>\n{esc(diagnosis['next_step'])}\n\n"
-            "Промокод <code>Симулятор</code> — скидка 20% на платный "
-            "контент Альфа-Курса. Убедитесь, что скидка применена при оплате."
-        )
+    if page in ("offers", "course"):
+        lines = [
+            "📚 <b>Ваши курсы по результатам игры</b>",
+            "Три направления, которые связаны с вашими решениями. "
+            "Первое — самое важное сейчас.",
+        ]
+        for index, item in enumerate(learning_paths_v12(g), start=1):
+            name = f'<a href="{esc(tracked_url(item["url"], g))}">{esc(item["name"])}</a>'
+            title = "Главная рекомендация" if index == 1 else "Дополнительно"
+            lines.extend([
+                "",
+                f"<b>{index}. {title}</b>",
+                name,
+                f"<b>Почему он:</b> {esc(item['why'])}",
+                f"<b>Чем поможет:</b> {esc(item['benefit'])}",
+            ])
+        plus_link = f'<a href="{esc(tracked_url(PLUS, g))}">Подписка Курс+</a>'
+        lines.extend([
+            "",
+            "➕ <b>Если хочется развиваться сразу в нескольких темах</b>",
+            plus_link,
+            esc(subscription_reason_v12(g)),
+            "",
+            "🎁 <b>Промокод «Симулятор» — скидка 20% на платный контент.</b> "
+            "Проверьте применимость и итоговую цену при оформлении. "
+            "Состав подписки и отдельных курсов может различаться.",
+            "",
+            "Все ссылки активны: можно открыть нужный курс или подписку "
+            "прямо из этого сообщения."
+        ])
+        return "\n".join(lines)
     raise ValueError("Неизвестный экран финала")
 
 
-END_PAGE_CODES_V11 = {"result": "r", "lesson": "l", "details": "d", "course": "c"}
+END_PAGE_CODES_V11 = {"result": "r", "lesson": "l", "details": "d", "course": "c", "offers": "o"}
 END_CODE_PAGES_V11 = {v: k for k, v in END_PAGE_CODES_V11.items()}
 
 
@@ -1781,10 +1975,12 @@ def replay_finished_v11(uid, business, seed, path):
 
 def final_keyboard_v10(g, page, bot_username=None):
     if page == "result":
-        buttons = [[InlineKeyboardButton(
-            "Разобрать мои решения",
-            callback_data=portable_final_v11(g, "lesson")
-        )]]
+        buttons = [
+            [InlineKeyboardButton("Подробный разбор игры",
+                                  callback_data=portable_final_v11(g, "lesson"))],
+            [InlineKeyboardButton("Курсы и Курс+",
+                                  callback_data=portable_final_v11(g, "offers"))],
+        ]
         if bot_username:
             url = "https://t.me/share/url?" + urlencode({
                 "url": f"https://t.me/{bot_username}",
@@ -1795,33 +1991,43 @@ def final_keyboard_v10(g, page, bot_username=None):
         return InlineKeyboardMarkup(buttons)
     if page == "lesson":
         return InlineKeyboardMarkup([
-            [InlineKeyboardButton("Посмотреть рекомендованный курс",
-                                  callback_data=portable_final_v11(g, "course"))],
             [InlineKeyboardButton("Разбор всех 6 решений",
                                   callback_data=portable_final_v11(g, "details"))],
+            [InlineKeyboardButton("Курсы под мои решения",
+                                  callback_data=portable_final_v11(g, "offers"))],
             [InlineKeyboardButton("К результату",
                                   callback_data=portable_final_v11(g, "result"))],
         ])
     if page == "details":
         return InlineKeyboardMarkup([
-            [InlineKeyboardButton("Моя рекомендация",
-                                  callback_data=portable_final_v11(g, "course"))],
+            [InlineKeyboardButton("Мои курсы и Курс+",
+                                  callback_data=portable_final_v11(g, "offers"))],
             [InlineKeyboardButton("К персональному разбору",
                                   callback_data=portable_final_v11(g, "lesson"))],
         ])
-    _, url = suggested_course_v10(g)
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton("Открыть рекомендованный курс",
-                              url=tracked_url(url, g))],
-        [InlineKeyboardButton("К разбору решений",
-                              callback_data=portable_final_v11(g, "lesson"))],
-        [InlineKeyboardButton("Сыграть заново", callback_data="reset")],
-    ])
+    if page in ("offers", "course"):
+        buttons = [
+            [InlineKeyboardButton(
+                f"{index}. Открыть курс" if index > 1 else "1. Главный курс",
+                url=tracked_url(item["url"], g)
+            )]
+            for index, item in enumerate(learning_paths_v12(g), start=1)
+        ]
+        buttons += [
+            [InlineKeyboardButton("Курс+ — посмотреть подписку",
+                                  url=tracked_url(PLUS, g))],
+            [InlineKeyboardButton("Разобрать все мои решения",
+                                  callback_data=portable_final_v11(g, "details"))],
+            [InlineKeyboardButton("Сыграть заново", callback_data="reset")],
+        ]
+        return InlineKeyboardMarkup(buttons)
+    raise ValueError("Неизвестный экран финала")
 
 
 def final_messages_v8(g):
-    """Compatible export for tests and editorial review."""
-    return [final_page_v10(g, name) for name in ("result", "lesson", "course")]
+    """Compatible three-message export for checks and editorial review."""
+    return [final_page_v10(g, name) for name in ("result", "lesson", "offers")]
+
 
 def load_games():
     try:
@@ -1955,7 +2161,8 @@ async def welcome(message):
     """One-tap onboarding: the business is the only initial choice."""
     await message.reply_text(
         "<b>Бизнес-симулятор Альфа-Курса</b>\n\n"
-        "Шесть решений, пять игровых месяцев и последствия, которые зависят от ваших действий.\n\n"
+        "Шесть решений, пять игровых месяцев и последствия ваших действий.\n"
+        "В конце получите разбор, несколько курсов по своим решениям и варианты обучения в Курс+.\n\n"
         "<b>Какой бизнес возьмёте под управление?</b>",
         parse_mode=ParseMode.HTML, reply_markup=industry_keyboard()
     )
@@ -2006,8 +2213,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/stats — посмотреть доходы и расходы\n"
         "/profile — посмотреть свои решения\n\n"
         "В игре шесть решений. Вы увидите, как выбор влияет на продажи, расходы "
-        "и деньги на счёте. В конце сравним результаты и предложим курсы "
-        "по тем вопросам, которые возникли в вашей истории.",
+        "и деньги на счёте. После некоторых решений будут короткие подсказки. "
+        "В финале сразу покажем результат, три курса с обоснованием и подписку Курс+. "
+        "Подробный разбор всех решений можно открыть отдельно.",
         parse_mode=ParseMode.HTML)
 
 
@@ -2099,7 +2307,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     "В новых прохождениях результаты сохраняются в кнопках."
                 )
             page = data.split(":", 1)[1]
-        if page not in ("result", "lesson", "details", "course"):
+        if page not in ("result", "lesson", "details", "course", "offers"):
             return
         username = None
         if page == "result":
@@ -2233,6 +2441,16 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 reply_markup=final_keyboard_v10(g, "result", username),
                 disable_web_page_preview=True,
             )
+            # No gate: show every relevant course and Kурс+ immediately,
+            # with visible justifications and direct purchase/catalog links.
+            await q.message.reply_text(
+                final_page_v10(g, "offers"),
+                parse_mode=ParseMode.HTML,
+                reply_markup=final_keyboard_v10(g, "offers"),
+                disable_web_page_preview=True,
+            )
+            LOG.info("funnel_v12: immediate_offers sector=%s courses=%s plus=yes",
+                     g["business"], ",".join(r["key"] for r in learning_paths_v12(g)))
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
             await send_scene(q.message, g)

@@ -30,7 +30,7 @@ def test_v10():
             assert g["finished"] and len(g["monthly"]) == 5
             assert len(bot.final_messages_v8(g)) == 3
             for step in ("result", "lesson", "course"):
-                assert len(bot.final_page_v10(g, step)) < 1300
+                assert len(bot.final_page_v10(g, step)) < (4096 if step == "course" else 1300)
                 assert bot.final_keyboard_v10(g, step)
             assert len(bot.suggested_course_v10(g)) == 2
             assert bot.tracked_url(bot.suggested_course_v10(g)[1], g).count("utm_campaign=") == 1
