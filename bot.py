@@ -2049,11 +2049,43 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await welcome(q.message)
     elif data == "report":
         await q.message.reply_text(report_text(g), parse_mode=ParseMode.HTML) if g else await q.message.reply_text("Начните /start")
-    elif data.startswith("end:"):
-        if not g or not g.get("finished"):
-            return await q.message.reply_text("Сначала завершите игру.")
-        page = data.split(":", 1)[1]
-        if page not in ("result", "lesson", "course"):
+    elif data.startswith(("end2:", "end:")):
+        if data.startswith("end2:"):
+            try:
+                business, nonce, path, page = decode_final_v11(data)
+            except ValueError:
+                return await q.message.reply_text(
+                    "Кнопка финала устарела. Откройте новую игру через /newgame."
+                )
+            if nonce in context.user_data.get("retired_game_seeds", set()):
+                return await q.message.reply_text(
+                    "Вы уже начали другую игру. Откройте актуальную через /start."
+                )
+            if g and (g["business"] != business or g["seed"] != nonce):
+                return await q.message.reply_text(
+                    "Это итог предыдущей игры. Актуальную можно открыть через /start."
+                )
+            if (not g or not g.get("finished") or game_history_v10(g) != path):
+                try:
+                    g = replay_finished_v11(uid, business, nonce, path)
+                except (KeyError, ValueError, AssertionError, IndexError):
+                    LOG.exception("Could not restore finished game from Telegram button")
+                    return await q.message.reply_text(
+                        "Не удалось восстановить результат. Начните новую игру через /newgame."
+                    )
+                games[uid] = g
+                save_games(games)
+                LOG.info("Recovered completed game from final button: business=%s", business)
+        else:
+            # Existing end: buttons lack a replay token. Preserve them if the
+            # finished game is still available.
+            if not g or not g.get("finished"):
+                return await q.message.reply_text(
+                    "Не удалось найти сохранённый финал этой игры. "
+                    "В новых прохождениях результаты сохраняются в кнопках."
+                )
+            page = data.split(":", 1)[1]
+        if page not in ("result", "lesson", "details", "course"):
             return
         username = None
         if page == "result":
