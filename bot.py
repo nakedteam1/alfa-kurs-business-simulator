@@ -1231,10 +1231,16 @@ def scene(g):
 
 
 def scene_text(g):
-    label,title,body=scene(g)
-    return (f"<b>Эпизод {g['stage']+1}/6</b>\n"
-            f"<b>{esc(label)}</b>\n\n"
-            f"{esc(body)}\n\n<b>{esc(title)}</b>")
+    """A short story and one question; choices are only in Telegram buttons."""
+    label, title, body = scene(g)
+    message = (
+        f"<b>Эпизод {g['stage'] + 1}/{ROUNDS} · {esc(label)}</b>\n\n"
+        f"{esc(body.strip())}\n\n"
+        f"<b>{esc(title)}</b>"
+    )
+    if g["stage"] == 0:
+        message += f"\n\n💰 Резерв: {rub(g['cash'])}"
+    return message
 
 
 def final_status_v9(g):
@@ -1447,34 +1453,107 @@ def personal_review_v11(g):
     return strength,weakness,[(first,improvement_reason),(second,positive_reason)]
 
 
-def final_messages_v8(g):
-    """Concise personal result with grounded explanations and two learning paths."""
-    status,lead,_=final_status_v9(g)
-    total=sum(m["profit"] for m in g["monthly"])-g.get("crisis_expense",0)
-    name=sector(g)["name"]
-    strength,weakness,courses=personal_review_v11(g)
-    intro=(
-        f"<b>Итоги игры «{esc(name)}»</b>\n\n"
-        f"<b>{esc(status)}</b>\n{esc(lead)}\n\n"
-        f"На счёте: {rub(g['cash'])}\n"
-        f"Результат пяти месяцев с учётом расходов из кризисных ситуаций: {rub(total)}\n\n"
-        f"<b>Что получилось</b>\n{esc(strength)}\n\n"
-        f"<b>Что проверить дальше</b>\n{esc(weakness)}\n\n"
-        "Расходы по статьям — /stats. История решений — /profile."
-    )
-    material=["<b>Курсы по результатам игры</b>"]
-    for key,reason in courses:
-        if key not in COURSE_V8:continue
-        course_name,url=COURSE_V8[key]
-        material.append(f"• <a href=\"{esc(tracked_url(url,g))}\">{esc(course_name)}</a>\n"
-                        f"  <i>{esc(reason)}</i>")
-    material.extend([
-        f"• <a href=\"{esc(tracked_url(PLUS,g))}\">Курсы по подписке Курс+</a>",
-        f"Промокод <code>{esc(PROMO)}</code> — скидка 20% на платный контент Альфа-Курса. "
-        "Код добавлен в ссылки. Проверьте скидку перед оплатой.",
-    ])
-    return [intro,"\n".join(material)]
+def concise_feedback_v10(g):
+    """One narrative result and up to two numbers. Full accounting stays in /stats."""
+    h = g["history"][-1]
+    note = str(h.get("consequence", "")).splitlines()[0].strip()
+    if len(note) > 245:
+        cut = note.rfind(". ", 0, 245)
+        if cut > 100:
+            note = note[:cut + 1]
+    heading = f"<b>{esc(h['choice'])}</b>"
+    if not g["monthly"]:
+        return f"{heading}\n\n{esc(note)}\n\n💰 На счёте: {rub(g['cash'])}"
+    m = g["monthly"][-1]
+    previous = g["monthly"][-2] if len(g["monthly"]) > 1 else None
+    if previous:
+        delta = m["profit"] - previous["profit"]
+        if delta > 0:
+            trend = f"на {rub(delta)} больше прошлого месяца"
+        elif delta < 0:
+            trend = f"на {rub(abs(delta))} меньше прошлого месяца"
+        else:
+            trend = "без изменений к прошлому месяцу"
+        result = f"📊 Прибыль за месяц: {rub(m['profit'])} ({trend})."
+    else:
+        result = f"📊 Первый месяц: {m['orders']} продаж, прибыль {rub(m['profit'])}."
+    lost = m.get("lost", 0)
+    if lost:
+        result += f"\nНе удалось выполнить {lost} заказов из-за ограничения мощности."
+    return f"{heading}\n\n{esc(note)}\n\n{result}\n\nПодробности — /stats"
 
+
+def suggested_course_v10(g):
+    """Select one course tied to the most tangible weak decision."""
+    reasons = personal_review_v11(g)[2]
+    key = reasons[0][0] if reasons else "plan"
+    if key not in COURSE_V8:
+        key = "plan"
+    return COURSE_V8[key]
+
+
+def final_page_v10(g, page):
+    status, lead, _ = final_status_v9(g)
+    strength, weakness, _ = personal_review_v11(g)
+    if page == "result":
+        total = sum(m["profit"] for m in g["monthly"]) - g.get("crisis_expense", 0)
+        style = profile_v8(g)[0]
+        return (
+            f"🏁 <b>{esc(sector(g)['name'])} · Итоги пяти месяцев</b>\n\n"
+            f"<b>{esc(status)}</b>\n"
+            f"💰 Результат: {rub(total)}\n"
+            f"🧭 Стиль управления: {esc(style)}\n\n"
+            "Это результат учебной модели, а не прогноз для реального бизнеса.\n"
+            "Перешлите результат другу и сравните решения."
+        )
+    if page == "lesson":
+        return (
+            "🎯 <b>Главный вывод из ваших решений</b>\n\n"
+            f"{esc(weakness)}\n\n"
+            f"<b>Что получилось:</b>\n{esc(strength)}\n\n"
+            "Полная история решений — /profile."
+        )
+    if page == "course":
+        course_name, _ = suggested_course_v10(g)
+        return (
+            "📚 <b>Один следующий шаг</b>\n\n"
+            f"По вашим решениям рекомендуем курс <b>«{esc(course_name)}»</b>.\n\n"
+            "Промокод <code>Симулятор</code> даёт скидку 20% на платный "
+            "контент Альфа-Курса. Проверьте применение скидки перед оплатой."
+        )
+    raise ValueError("Неизвестный экран финала")
+
+
+def final_keyboard_v10(g, page, bot_username=None):
+    if page == "result":
+        buttons = [[InlineKeyboardButton("Разобрать мои решения", callback_data="end:lesson")]]
+        if bot_username:
+            text_to_share = (
+                f"Я прошёл бизнес-симулятор Альфа-Курса: "
+                f"{final_status_v9(g)[0]}. А какой результат будет у вас?"
+            )
+            url = "https://t.me/share/url?" + urlencode({
+                "url": f"https://t.me/{bot_username}",
+                "text": text_to_share,
+            })
+            buttons.append([InlineKeyboardButton("Поделиться результатом", url=url)])
+        return InlineKeyboardMarkup(buttons)
+    if page == "lesson":
+        return InlineKeyboardMarkup([
+            [InlineKeyboardButton("Моя рекомендация", callback_data="end:course")],
+            [InlineKeyboardButton("К результату", callback_data="end:result")],
+        ])
+    _, url = suggested_course_v10(g)
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("Перейти к курсу", url=tracked_url(url, g))],
+        [InlineKeyboardButton("К моему результату", callback_data="end:result")],
+        [InlineKeyboardButton("Сыграть заново", callback_data="reset")],
+    ])
+
+
+def final_messages_v8(g):
+    """Compatible export for tests and editorial review."""
+    return [final_page_v10(g, name) for name in ("result", "lesson", "course")]
 
 def load_games():
     try:
@@ -1493,22 +1572,16 @@ def save_games(games):
 
 
 def case_intro(g):
-    """Give the player the numbers and the rules before the first choice."""
-    name=sector(g)["name"]
-    unit=UNIT_FORMS[g["business"]][2]
+    """Explain the goal and the initial cash without a financial wall of text."""
+    name = sector(g)["name"]
     return (
-        f"<b>Кейс «{esc(name)}»</b>\n\n"
-        "Впереди шесть решений: выберите продукт и цену, найдите способ увеличить продажи, "
-        "справьтесь с неожиданной ситуацией, ответьте клиенту и выберите продвижение.\n\n"
-        f"<b>Деньги на старте</b> — {rub(g['capital'])}\n"
-        f"<b>Постоянные расходы</b> — {rub(g['fixed'])} в месяц\n"
-        f"<b>Возможности бизнеса</b> — до {g['capacity']} {esc(unit)} в месяц\n"
-        f"<b>Доверие клиентов</b> — {g['trust']} из 95\n\n"
-        "Решения повлияют на спрос, продажи, прибыль и деньги на счёте. "
-        "После каждого месяца покажем, что изменилось.\n\n"
-        "Подробные расчёты — /stats. Все суммы и изменения спроса условные."
+        f"<b>Ваш бизнес — {esc(name)}</b>\n\n"
+        f"<b>Деньги на старте:</b> {rub(g['capital'])}\n"
+        f"<b>Расходы в месяц:</b> {rub(g['fixed'])}\n\n"
+        "Ваша задача — развивать дело и сохранить деньги на следующие месяцы. "
+        "После каждого решения покажем, к чему оно привело.\n\n"
+        "Все цифры учебные. Подробные расчёты — /stats."
     )
-
 
 async def send_scene(message, g):
     await message.reply_text(scene_text(g), parse_mode=ParseMode.HTML, reply_markup=choice_keyboard(g), disable_web_page_preview=True)
@@ -1611,13 +1684,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def welcome(message):
+    """One-tap onboarding: the business is the only initial choice."""
     await message.reply_text(
         "<b>Бизнес-симулятор Альфа-Курса</b>\n\n"
-        "Попробуйте управлять бизнесом в шести ситуациях. "
-        "Посмотрите, как решения влияют на продажи, расходы и прибыль.\n\n"
-        "Вы уже управляете бизнесом или пока планируете открыть своё дело?",
-        parse_mode=ParseMode.HTML,reply_markup=intro_keyboard())
-
+        "Шесть решений, пять игровых месяцев и последствия, которые зависят от ваших действий.\n\n"
+        "<b>Какой бизнес возьмёте под управление?</b>",
+        parse_mode=ParseMode.HTML, reply_markup=industry_keyboard()
+    )
 
 async def newgame(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await welcome(update.effective_message)
@@ -1713,6 +1786,24 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await welcome(q.message)
     elif data == "report":
         await q.message.reply_text(report_text(g), parse_mode=ParseMode.HTML) if g else await q.message.reply_text("Начните /start")
+    elif data.startswith("end:"):
+        if not g or not g.get("finished"):
+            return await q.message.reply_text("Сначала завершите игру.")
+        page = data.split(":", 1)[1]
+        if page not in ("result", "lesson", "course"):
+            return
+        username = None
+        if page == "result":
+            try:
+                username = (await context.bot.get_me()).username
+            except Exception:
+                LOG.warning("Share-link username unavailable")
+        await q.message.reply_text(
+            final_page_v10(g, page),
+            parse_mode=ParseMode.HTML,
+            reply_markup=final_keyboard_v10(g, page, username),
+            disable_web_page_preview=True,
+        )
     elif data == "promo":
         await q.message.reply_text(
             f"<b>Скидка 20% по промокоду <code>{PROMO}</code></b>\n\n"
@@ -1750,25 +1841,20 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             pass
         apply_action(g, ix)
         save_games(games)
-        note = g["history"][-1]["consequence"]
-        if g["business"]=="coffee":
-            outcome=coffee_model.story_feedback(g) + "\n" + decision_signal_v11(g)
-        elif g["business"] in industry_model.SCENARIOS:
-            outcome=industry_model.story_feedback(g) + "\n" + decision_signal_v11(g)
-        elif g["monthly"]:
-            last = g["monthly"][-1]
-            outcome = (f" <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n"
-                       + visual_v8(g) + f"\n Резерв: {rub(g['cash'])}\n"
-                       + " Подробный финансовый отчёт — /stats")
-        else:
-            outcome = f" <b>{esc(choices[ix][0])}</b>\n\n{esc(note)}\n\n{short_status(g)}"
+        outcome = concise_feedback_v10(g)
+        LOG.info("funnel_v10: industry=%s stage=%s finished=%s", g["business"], g["stage"], g["finished"])
         if g["finished"]:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
-            await q.message.reply_photo(photo=graphic_v8(g), caption="Результат игры по месяцам")
-            messages=final_messages_v8(g)
-            for part in messages[:-1]:
-                await q.message.reply_text(part, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
-            await q.message.reply_text(messages[-1], parse_mode=ParseMode.HTML, reply_markup=final_keyboard(g), disable_web_page_preview=True)
+            try:
+                username = (await context.bot.get_me()).username
+            except Exception:
+                username = None
+            await q.message.reply_text(
+                final_page_v10(g, "result"),
+                parse_mode=ParseMode.HTML,
+                reply_markup=final_keyboard_v10(g, "result", username),
+                disable_web_page_preview=True,
+            )
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
             if g["business"] not in BUSINESSES and g["stage"] in (2,4):
