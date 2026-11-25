@@ -8,10 +8,6 @@ from pathlib import Path
 
 SCENARIOS = json.loads(Path(__file__).with_name("sector_scenarios.json").read_text(encoding="utf-8"))
 MODEL_VERSION = 3
-PRICE_SENSITIVITY = {
-    "beauty": (1.9, 1.5, .95),
-    "app": (1.8, 1.35, .9),
-}
 
 def money(value):
     value=int(round(value))
@@ -36,16 +32,13 @@ def product(g):
 def init(g,legacy_business):
     """Copy only original capital and base prices; all other economics are sector-specific."""
     sc=cfg(g)
-    fixed_items = [list(item) for item in sc["fixed"]]
-    if g.get("editorial_pricing") and g["business"] == "beauty":
-        fixed_items.append(["Оплата вечерних смен мастеров", 30000])
     g.update({
         "industry_story_version":MODEL_VERSION,
         "industry_prices":[int(p[1]) for p in legacy_business["products"]],
         "industry_choices":[],
         "industry_costs":[],
         "industry_setup":[],
-        "industry_fixed_items":fixed_items,
+        "industry_fixed_items":[list(x) for x in sc["fixed"]],
         "industry_month_costs":[],
         "industry_extra_orders":0,
         "industry_recurring_orders":0,
@@ -56,7 +49,7 @@ def init(g,legacy_business):
         "stage":0,
         "finished":False,
         "cash":g["capital"],
-        "fixed":sum(v for _,v in fixed_items),
+        "fixed":sum(v for _,v in sc["fixed"]),
         "capacity":sc["capacity"],
         "trust":56,
         "price":0,
@@ -161,10 +154,7 @@ def operating_month(g):
     regular=g["industry_fixed_items"]
     per_sale=sum(v for _,v in p["costs"])
     base_price=g["industry_prices"][g["product"]]
-    sensitivity = .6
-    if g.get("editorial_pricing"):
-        sensitivity = PRICE_SENSITIVITY[g["business"]][g["product"]]
-    price_factor=max(.55,1-(g["price"]/base_price-1)*sensitivity)
+    price_factor=max(.55,1-(g["price"]/base_price-1)*.6)
     trust_factor=max(.65,1+(g["trust"]-56)/300)
     demand=max(0,round(p["base"]*price_factor*trust_factor*g["industry_month_factor"])+g["industry_extra_orders"]+g.get("industry_recurring_orders",0))
     orders=min(demand,g["capacity"])

@@ -41,10 +41,6 @@ def snapshot(g):
     return {"cash":g["cash"],"profit":sum(m["profit"] for m in g["monthly"]),
             "capex":g["investments"],"trust":g["trust"],"orders":sum(m["orders"] for m in g["monthly"])}
 
-# A district campaign can pay back within the simulated month if the café has capacity.
-EDITORIAL_CAMPAIGN_COSTS = (12000, 7500, 4000)
-
-
 def options(g):
     stage=g["stage"]
     if stage==0: return [p["name"] for p in PRODUCTS]
@@ -68,14 +64,6 @@ def options(g):
                 "«Подготовлю заказ к 9:00»",
                 "«Пока не принимаем заказы для офисов»"]
     if stage==5:
-        if g.get("editorial_flow"):
-            district, offices, guests = EDITORIAL_CAMPAIGN_COSTS
-            return [
-                f"Реклама рядом с кофейней — {fmt(district)}",
-                f"Купоны в соседних офисах — {fmt(offices)}",
-                f"СМС постоянным гостям — {fmt(guests)}",
-                "Сохранить рекламный бюджет",
-            ]
         return ["Реклама рядом с кофейней — 30 000 ₽",
                 "Купоны в соседних офисах — 15 000 ₽",
                 "СМС постоянным гостям — 8 000 ₽",
@@ -152,9 +140,8 @@ def operating_month(g):
     # Explicit deterministic assumptions. No random noise or unexplained percentage multipliers.
     base=p["base"]
     price_ratio=g["price"]/p["price"]
-    # Price sensitivity differs for each offer in the revised case.
-    sensitivity = (1.35, 1.65, .95)[g["product"]] if g.get("editorial_pricing") else .6
-    price_factor=max(.55,1-(price_ratio-1)*sensitivity)
+    # Every 10% higher price is modelled as 6% fewer potential orders.
+    price_factor=max(.55,1-(price_ratio-1)*.6)
     trust_factor=max(.65,1+(g["trust"]-56)/300)
     demand=max(0,round(base*price_factor*trust_factor*g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"])+g.get("coffee_growth_daily",0)*24+g.get("coffee_customer_monthly_orders",0)+g["coffee_extra_orders"])
     capacity=g["capacity"]
@@ -317,17 +304,6 @@ def apply(g,index):
             ([("Широкая рекламная кампания",90000)],90,
              "Учебное допущение: широкая кампания принесла 90 дополнительных заказов, но стоила 90 000 ₽."),
         ]
-        if g.get("editorial_flow"):
-            district, offices, guests = EDITORIAL_CAMPAIGN_COSTS
-            campaigns = [
-                ([("Реклама в районе: 300 переходов по 40 ₽", district)], 60,
-                 "Рекламу увидели жители района. Из 300 переходов модель учитывает 60 потенциальных заказов."),
-                ([("Купоны в соседних офисах", offices)], 35,
-                 "Купоны в соседних офисах добавили 35 потенциальных заказов."),
-                ([("СМС и купоны для прежних гостей", guests)], 25,
-                 "Рассылка добавила 25 потенциальных заказов от прежних гостей."),
-                campaigns[3],
-            ]
         costs,extra,note=campaigns[index]
         g["coffee_month_costs"].extend(costs)
         g["coffee_extra_orders"]=extra

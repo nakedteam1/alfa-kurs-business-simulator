@@ -16,7 +16,6 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from collections import Counter
-from copy import deepcopy
 import csv
 from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
@@ -938,60 +937,29 @@ def final_text(g):
     return "\n".join(lines)
 
 
-BUSINESS_CASES = {
-    "coffee": "Заказы без очереди",
-    "beauty": "Плотная вечерняя запись",
-    "app": "Подключение новых команд",
-}
-
-# Keep model indices stable for saved games and their existing buttons.
-EDITORIAL_OPTIONS = {
-    "coffee": {1: (0, 1, 2), 2: (0, 1, 2), 3: (0, 2), 4: (0, 1, 2), 5: (0, 1, 2, 3)},
-    "beauty": {2: (0, 1, 2), 3: (0, 1), 4: (0, 1, 2), 5: (0, 1, 2, 3)},
-    "app": {2: (0, 1, 2), 3: (0, 2), 4: (0, 1, 2), 5: (0, 1, 2, 3)},
-}
-
-
-def available_options(g, choices):
-    if g.get("editorial_flow"):
-        return EDITORIAL_OPTIONS[g["business"]].get(g["stage"], range(len(choices)))
-    return range(len(choices))
-
-
-def industry_keyboard():
+def intro_keyboard():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton(
-            f"{BUSINESSES[key]['name']} · {case}",
-            callback_data=f"case:{key}",
-        )]
-        for key, case in BUSINESS_CASES.items()
+        [InlineKeyboardButton("Планирую открыть бизнес", callback_data="mode:new")],
+        [InlineKeyboardButton("Уже управляю бизнесом", callback_data="mode:owner")],
     ])
 
 
-def option_label(g, index, label):
-    if not g.get("editorial_flow"):
-        return label
-    if g["stage"] == 0:
-        products = (coffee_model.PRODUCTS if g["business"] == "coffee"
-                    else industry_model.cfg(g)["products"])
-        investment = sum(amount for _, amount in products[index]["setup"])
-        return f"{label} · {rub(investment)}"
-    if g["business"] == "coffee" and g["stage"] == 3:
-        return {
-            0: "Аренда и срочный ремонт · 27 000 ₽",
-            2: "Выходной и списание · 18 000 ₽",
-        }[index]
-    return label
+def industry_keyboard():
+    items=list(BUSINESSES.items())
+    rows=[]
+    for i in range(0,len(items),2):
+        rows.append([InlineKeyboardButton(b["name"],callback_data=f"biz:{key}")
+                     for key,b in items[i:i+2]])
+    return InlineKeyboardMarkup(rows)
 
 
 def choice_keyboard(g):
     """Minimal action-only keyboard: no spoilers, hints or sales interruptions."""
-    choices = stage_choices(g)
     buttons = [
-        [InlineKeyboardButton(option_label(g, i, choices[i][0]), callback_data=(
+        [InlineKeyboardButton(label, callback_data=(
             f"act:{g['stage']}:{i}:{g['seed']}"
         ))]
-        for i in available_options(g, choices)
+        for i,(label,_) in enumerate(stage_choices(g))
     ]
     return InlineKeyboardMarkup(buttons)
 
@@ -1343,10 +1311,8 @@ _generic_apply_action=apply_action
 _generic_report_text=report_text if "report_text" in globals() else None
 _generic_final_messages=final_messages_v8
 
-def create_game(uid, experience, industry, *, editorial_flow=False, editorial_pricing=False):
-    g = _generic_create_game(uid, experience, industry)
-    if editorial_flow:
-        g.update(editorial_flow=True, editorial_pricing=editorial_pricing)
+def create_game(uid,experience,industry):
+    g=_generic_create_game(uid,experience,industry)
     if industry=="coffee":
         coffee_model.init(g)
     else:
@@ -1527,174 +1493,25 @@ def save_games(games):
 
 
 def case_intro(g):
-    name = sector(g)["name"]
-    case = BUSINESS_CASES.get(g["business"])
-    title = f"{name} · {case}" if case else name
+    """Give the player the numbers and the rules before the first choice."""
+    name=sector(g)["name"]
+    unit=UNIT_FORMS[g["business"]][2]
     return (
-        f"<b>{esc(title)}</b>\n"
-        f"Деньги на старте — {rub(g['capital'])}.\n"
-        f"Постоянные расходы — {rub(g['fixed'])} в месяц.\n"
-        "Суммы условные. Расчёты — /stats."
+        f"<b>Кейс «{esc(name)}»</b>\n\n"
+        "Впереди шесть решений: выберите продукт и цену, найдите способ увеличить продажи, "
+        "справьтесь с неожиданной ситуацией, ответьте клиенту и выберите продвижение.\n\n"
+        f"<b>Деньги на старте</b> — {rub(g['capital'])}\n"
+        f"<b>Постоянные расходы</b> — {rub(g['fixed'])} в месяц\n"
+        f"<b>Возможности бизнеса</b> — до {g['capacity']} {esc(unit)} в месяц\n"
+        f"<b>Доверие клиентов</b> — {g['trust']} из 95\n\n"
+        "Решения повлияют на спрос, продажи, прибыль и деньги на счёте. "
+        "После каждого месяца покажем, что изменилось.\n\n"
+        "Подробные расчёты — /stats. Все суммы и изменения спроса условные."
     )
 
 
-def round_result(g):
-    h = g["history"][-1]
-    if not g["monthly"]:
-        return (
-            f"На запуск ушло {rub(h['investment_delta'])}. "
-            f"На счёте {rub(g['cash'])}."
-        )
-    month = g["monthly"][-1]
-    if g["stage"] == 2:
-        result = "Прибыль" if month["profit"] >= 0 else "Убыток"
-        sales = counted_units(g, month["orders"])
-        return f"За первый месяц — {sales}. {result} после расходов — {rub(abs(month['profit']))}."
-
-    if g["stage"] == 4:
-        cost = h["crisis_loss_delta"] + h["investment_delta"]
-        consequence = h["consequence"].split(".", 1)[0].rstrip(".")
-        return f"{consequence}. Разовые расходы — {rub(cost)}."
-
-    if g["stage"] in (3, 6) and month["lost"] and h.get("orders_delta", 0) < month["lost"]:
-        return (
-            f"Из {month['demand']} потенциальных заказов вы выполнили {month['orders']}. "
-            f"Бизнес не справился со спросом и недополучил {rub(month['lost'] * month['price'])} выручки."
-        )
-
-    consequence = h["consequence"].split(".", 1)[0].rstrip(".")
-    if len(consequence) > 155:
-        consequence = h["choice"].rstrip(".")
-    delta = h.get("profit_delta", 0)
-    if delta:
-        direction = "выросла" if delta > 0 else "снизилась"
-        return f"{consequence}. Прибыль месяца {direction} на {rub(abs(delta))}."
-    return f"{consequence}. Прибыль месяца осталась прежней."
-
-
-def editorial_summary(g):
-    if g["cash"] <= 0:
-        status = "Деньги закончились"
-    elif g["cash"] < g["capital"]:
-        status = "Резерв просел"
-    elif g["cash"] > g["capital"]:
-        status = "Резерв вырос"
-    else:
-        status = "Резерв сохранился"
-    return (
-        f"<b>{esc(sector(g)['name'])} · {status}</b>\n"
-        f"Мой резерв за пять месяцев: {rub(g['capital'])} → {rub(g['cash'])}."
-    )
-
-
-REVIEW_TOPICS = {
-    2: ("plan", "Сравните, сколько продаж нужно при каждой цене, чтобы покрыть расходы."),
-    3: ("growth", "Перед вложениями проверьте, сколько дополнительных продаж вы сможете выполнить."),
-    4: ("plan", "Заложите в резерв сумму на аварийный сценарий и сравните её с потерями от простоя."),
-    5: ("negotiation", "Сравните, сколько стоит выполнить обещание клиенту и что бизнес получит взамен."),
-    6: ("growth", "Сравните стоимость продвижения с заработком на дополнительных продажах."),
-}
-
-
-def replay_alternatives(g):
-    """Change one choice at a time and replay the remaining decisions."""
-    selected = [decision["choice_index"] for decision in g["history"]]
-    prefix = create_game(g["uid"], g["experience"], g["business"], editorial_flow=True,
-                         editorial_pricing=g.get("editorial_pricing", False))
-    for turn, chosen in enumerate(selected):
-        choices = stage_choices(prefix)
-        if turn:
-            for index in available_options(prefix, choices):
-                if index == chosen:
-                    continue
-                alternative = deepcopy(prefix)
-                apply_action(alternative, index)
-                for next_choice in selected[turn + 1:]:
-                    apply_action(alternative, next_choice)
-                yield turn + 1, choices[index][0], alternative
-        apply_action(prefix, chosen)
-
-
-def editorial_review(g):
-    alternatives = list(replay_alternatives(g))
-    # A purchase can pay back later. Compare final cash, including all periods and investments.
-    stage, label, alternative = max(alternatives, key=lambda item: item[2]["cash"])
-    difference = alternative["cash"] - g["cash"]
-    if difference > 0:
-        lesson = (
-            f"На шаге {stage}/{ROUNDS} можно было выбрать «{label.strip('«»')}». "
-            f"Если повторить остальные ходы, к концу игры на счёте было бы на {rub(difference)} больше."
-        )
-        trust_change = alternative["trust"] - g["trust"]
-        if trust_change < 0:
-            lesson += f" Доверие клиентов при этом было бы ниже на {abs(trust_change)} п."
-    else:
-        stage, label, alternative = min(alternatives, key=lambda item: item[2]["cash"])
-        protected = g["cash"] - alternative["cash"]
-        lesson = (
-            f"Решение {stage}/{ROUNDS} помогло сохранить резерв. "
-            f"С вариантом «{label.strip('«»')}» и теми же остальными ходами "
-            f"к концу игры на счёте было бы на {rub(protected)} меньше."
-            if protected else
-            "В этой игре замена одного хода не меняет итоговый резерв."
-        )
-    course, tip = REVIEW_TOPICS[stage]
-    name, url = COURSE_V8[course]
-    return (
-        f"<b>Что показала игра</b>\n{esc(lesson)}\n{esc(tip)}\n\n"
-        f"<b>{esc(name)}</b>\n"
-        f"Скидка 20% по промокоду <code>{esc(PROMO)}</code>.",
-        InlineKeyboardMarkup([[InlineKeyboardButton("Открыть курс со скидкой", url=tracked_url(url, g))]]),
-    )
-
-
-async def send_editorial_summary(message, g, *, allow_restart=False):
-    rows = [[InlineKeyboardButton(
-        "Разобрать результат", callback_data=f"review:{g['seed']}",
-    )]]
-    if allow_restart:
-        rows.append([InlineKeyboardButton("Выбрать другой кейс", callback_data="reset")])
-    await message.reply_text(editorial_summary(g), parse_mode=ParseMode.HTML,
-                             reply_markup=InlineKeyboardMarkup(rows))
-
-
-EDITORIAL_SCENES = {
-    "coffee": {
-        0: ("Утро у кофейни", "До открытия несколько дней. По утрам мимо идут сотрудники офисов. Выберите, ради чего они остановятся у вашей стойки.", "Что поставите в меню первым?"),
-        2: ("Очередь перед работой", "Гостей можно привлечь дегустацией или вернуть через клуб. Если стойка не справится с потоком, часть людей уйдёт, так и не сделав заказ.", "На что потратите деньги?"),
-        3: ("Сломался холодильник", "До открытия час. На кону сегодняшние продажи и запас продуктов. Срочный ремонт позволит открыться вовремя, а выходной обойдётся дешевле, но часть продаж пропадёт.", "Как поступите?"),
-    },
-    "beauty": {
-        0: ("Первая запись", "До открытия студии осталось 15 минут. Чем дольше процедура, тем меньше свободных окон в расписании.", "Какую услугу предложите первой?"),
-        2: ("Вечерние окна закончились", "Записи после работы идут одна за другой. Напоминания помогут сократить пропуски, а помощник разгрузит мастеров. Можно также увеличить перерыв между записями.", "Как перестроите расписание?"),
-        3: ("Мастер отменил смену", "Сегодня вечером у мастера полная запись. Замена сохранит визиты, перенос с бонусом обойдётся дешевле.", "Как сохраните записи?"),
-    },
-    "app": {
-        0: ("Из пробного доступа в подписку", "Пользователи уже тестируют сервис. Тариф для одного человека проще запустить, а командный и премиальный потребуют больше вложений.", "Какую подписку запустите первой?"),
-        2: ("Команды застревают на старте", "Пользователи регистрируются, но часть бросает настройку. Подсказки и видео потребуют разовых вложений, а поддержка в чате — ежемесячных расходов.", "Как поможете начать работу?"),
-        3: ("Оплаты не проходят", "Подписки перестали продлеваться. Платежи можно переключить на резервный сервис или временно остановить и сделать возвраты.", "Что сделаете с оплатой?"),
-    },
-}
-
-
-def editorial_scene(g):
-    custom = EDITORIAL_SCENES[g["business"]].get(g["stage"])
-    if custom:
-        title, body, question = custom
-        return f"<b>{g['stage'] + 1}/{ROUNDS} · {esc(title)}</b>\n\n{esc(body)}\n\n<b>{esc(question)}</b>"
-    return scene_text(g)
-
-
-async def send_scene(message, g, result=None):
-    if g.get("editorial_flow"):
-        text = editorial_scene(g)
-        if g["stage"] == 0:
-            text = f"{case_intro(g)}\n\n{text}"
-        if result:
-            text = f"{esc(result)}\n\n{text}"
-    else:
-        text = scene_text(g)
-    await message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=choice_keyboard(g), disable_web_page_preview=True)
+async def send_scene(message, g):
+    await message.reply_text(scene_text(g), parse_mode=ParseMode.HTML, reply_markup=choice_keyboard(g), disable_web_page_preview=True)
 
 
 # ── Private Telegram admin dashboard (allow-list by user ID) ──
@@ -1783,8 +1600,6 @@ async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     games = context.application.bot_data["games"]
     existing = games.get(update.effective_user.id)
-    if existing and existing.get("finished") and existing.get("editorial_flow"):
-        return await send_editorial_summary(update.effective_message, existing, allow_restart=True)
     if existing and not existing.get("finished"):
         buttons = InlineKeyboardMarkup([
             [InlineKeyboardButton(" Продолжить", callback_data="continue")],
@@ -1798,9 +1613,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def welcome(message):
     await message.reply_text(
         "<b>Бизнес-симулятор Альфа-Курса</b>\n\n"
-        "Примите шесть решений и узнайте, хватит ли бизнесу денег на следующий месяц.\n\n"
-        "Выберите бизнес, которым хотите управлять.",
-        parse_mode=ParseMode.HTML, reply_markup=industry_keyboard())
+        "Попробуйте управлять бизнесом в шести ситуациях. "
+        "Посмотрите, как решения влияют на продажи, расходы и прибыль.\n\n"
+        "Вы уже управляете бизнесом или пока планируете открыть своё дело?",
+        parse_mode=ParseMode.HTML,reply_markup=intro_keyboard())
 
 
 async def newgame(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1874,26 +1690,27 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if data == "reset":
         await welcome(q.message)
-    elif data in ("mode:new", "mode:owner"):
-        await welcome(q.message)
-    elif data.startswith(("case:", "biz:")):
+    elif data.startswith("mode:"):
+        mode = data.split(":", 1)[1]
+        if mode not in ("new", "owner"):
+            return
+        context.user_data["experience"] = mode
+        await q.message.reply_text("Выберите бизнес. У каждого свои цены, расходы и возможное число продаж.", reply_markup=industry_keyboard())
+    elif data.startswith("biz:"):
         key = data.split(":", 1)[1]
-        if key not in BUSINESS_CASES:
-            return await welcome(q.message)
-        g = create_game(uid, "new", key, editorial_flow=True, editorial_pricing=True)
+        if key not in BUSINESSES:
+            return
+        mode = context.user_data.get("experience", "new")
+        g = create_game(uid, mode, key)
         games[uid] = g
         save_games(games)
+        await q.message.reply_text(case_intro(g), parse_mode=ParseMode.HTML)
         await send_scene(q.message, g)
     elif data == "continue":
         if g and not g["finished"]:
             await send_scene(q.message, g)
         else:
             await welcome(q.message)
-    elif data.startswith("review:"):
-        if g and g.get("editorial_flow") and g["finished"] and data == f"review:{g['seed']}":
-            review, keyboard = editorial_review(g)
-            await q.message.reply_text(review, parse_mode=ParseMode.HTML, reply_markup=keyboard,
-                                       disable_web_page_preview=True)
     elif data == "report":
         await q.message.reply_text(report_text(g), parse_mode=ParseMode.HTML) if g else await q.message.reply_text("Начните /start")
     elif data == "promo":
@@ -1925,7 +1742,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if stage != g["stage"]:
             return await q.message.reply_text("Вы уже сделали этот выбор. Выберите действие в последнем сообщении игры.")
         choices = stage_choices(g)
-        if ix not in available_options(g, choices):
+        if not 0 <= ix < len(choices):
             return
         try:
             await q.edit_message_reply_markup(reply_markup=None)
@@ -1933,14 +1750,6 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             pass
         apply_action(g, ix)
         save_games(games)
-        if g.get("editorial_flow"):
-            result = round_result(g)
-            if g["finished"]:
-                await q.message.reply_text(esc(result), parse_mode=ParseMode.HTML)
-                await send_editorial_summary(q.message, g)
-            else:
-                await send_scene(q.message, g, result)
-            return
         note = g["history"][-1]["consequence"]
         if g["business"]=="coffee":
             outcome=coffee_model.story_feedback(g) + "\n" + decision_signal_v11(g)
