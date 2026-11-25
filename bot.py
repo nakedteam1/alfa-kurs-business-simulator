@@ -1616,6 +1616,19 @@ def management_diagnosis_v11(g):
             "Составьте денежный план: учтите вложения, ежемесячные "
             "расходы и резерв на непредвиденные ситуации.")
 
+    # Process improvement is a relevant development path for a digital
+    # business when the player deliberately kept existing manual operations.
+    # It is an opportunity, not an incorrectly scored "bad" decision.
+    if (g["business"] in ("app", "school", "agency")
+            and history[2].get("choice_index") == 3):
+        add(58, "aifund", "Автоматизация процессов",
+            f"Когда потребовалось обслуживать больше клиентов, вы выбрали "
+            f"«{history[2]['choice'].strip('«»')}». Вы сохранили резерв, "
+            "но пока не изменили способы работы команды.",
+            "Выберите одну повторяющуюся задачу — ответы на вопросы, "
+            "подготовку материалов или обработку заявок — и проверьте, "
+            "можно ли ускорить её с помощью ИИ без потери качества.")
+
     # If the user made financially sound choices, avoid a fake 'mistake'.
     if not candidates:
         add(1, "growth", "Следующий этап роста",
