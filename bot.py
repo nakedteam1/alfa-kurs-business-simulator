@@ -1508,10 +1508,13 @@ def concise_feedback_v10(g):
     """One narrative result and up to two numbers. Full accounting stays in /stats."""
     h = g["history"][-1]
     note = str(h.get("consequence", "")).splitlines()[0].strip()
-    if len(note) > 245:
-        cut = note.rfind(". ", 0, 245)
-        if cut > 100:
+    limit = 150 if g["stage"] in (3, 5) else 245
+    if len(note) > limit:
+        cut = note.rfind(". ", 0, limit)
+        if cut > 80:
             note = note[:cut + 1]
+        else:
+            note = note[:limit - 1].rsplit(" ", 1)[0] + "…"
     heading = f"<b>{esc(h['choice'])}</b>"
     if not g["monthly"]:
         return f"{heading}\n\n{esc(note)}\n\n💰 На счёте: {rub(g['cash'])}"
@@ -1819,7 +1822,7 @@ def learning_hint_v12(g):
     return (
         f"\n\n💡 По теме решения: "
         f'<a href="{esc(tracked_url(url, g))}">{esc(short)}</a>. '
-        "Продолжаем игру ниже."
+        "Игра продолжается."
     )
 
 
