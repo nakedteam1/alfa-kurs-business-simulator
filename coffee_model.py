@@ -152,8 +152,9 @@ def operating_month(g):
     # Explicit deterministic assumptions. No random noise or unexplained percentage multipliers.
     base=p["base"]
     price_ratio=g["price"]/p["price"]
-    # Every 10% higher price is modelled as 6% fewer potential orders.
-    price_factor=max(.55,1-(price_ratio-1)*.6)
+    # Price sensitivity differs for each offer in the revised case.
+    sensitivity = (1.35, 1.65, .95)[g["product"]] if g.get("editorial_pricing") else .6
+    price_factor=max(.55,1-(price_ratio-1)*sensitivity)
     trust_factor=max(.65,1+(g["trust"]-56)/300)
     demand=max(0,round(base*price_factor*trust_factor*g["coffee_demand_multiplier"]*g["coffee_loyalty_multiplier"])+g.get("coffee_growth_daily",0)*24+g.get("coffee_customer_monthly_orders",0)+g["coffee_extra_orders"])
     capacity=g["capacity"]
