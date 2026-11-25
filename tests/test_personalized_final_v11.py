@@ -84,6 +84,17 @@ def run():
     assert_final(a)
     assert_final(b)
 
+    # A digital team that kept manual processes should get an actionable
+    # automation recommendation if no more serious issue dominates.
+    digital = []
+    for sector in ("app", "school", "agency"):
+        g = bot.create_game(42, "new", sector)
+        for ix in (1, 1, 3, 0, 0, 3):
+            bot.apply_action(g, ix)
+        digital.append(bot.management_diagnosis_v11(g)["course"])
+        assert_final(g)
+    assert "aifund" in digital, digital
+
     for bad in ("end2:coffee:0:123456:c",
                 "end2:coffee:12345:012:d",
                 "end2:coffee:12345:xxxxxx:c",
