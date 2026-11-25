@@ -2162,7 +2162,8 @@ async def welcome(message):
     """One-tap onboarding: the business is the only initial choice."""
     await message.reply_text(
         "<b>Бизнес-симулятор Альфа-Курса</b>\n\n"
-        "Шесть решений, пять игровых месяцев и последствия, которые зависят от ваших действий.\n\n"
+        "Шесть решений, пять игровых месяцев и последствия ваших действий.\n"
+        "В конце получите разбор, несколько курсов по своим решениям и варианты обучения в Курс+.\n\n"
         "<b>Какой бизнес возьмёте под управление?</b>",
         parse_mode=ParseMode.HTML, reply_markup=industry_keyboard()
     )
@@ -2213,8 +2214,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/stats — посмотреть доходы и расходы\n"
         "/profile — посмотреть свои решения\n\n"
         "В игре шесть решений. Вы увидите, как выбор влияет на продажи, расходы "
-        "и деньги на счёте. В конце сравним результаты и предложим курсы "
-        "по тем вопросам, которые возникли в вашей истории.",
+        "и деньги на счёте. После некоторых решений будут короткие подсказки. "
+        "В финале сразу покажем результат, три курса с обоснованием и подписку Курс+. "
+        "Подробный разбор всех решений можно открыть отдельно.",
         parse_mode=ParseMode.HTML)
 
 
@@ -2306,7 +2308,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     "В новых прохождениях результаты сохраняются в кнопках."
                 )
             page = data.split(":", 1)[1]
-        if page not in ("result", "lesson", "details", "course"):
+        if page not in ("result", "lesson", "details", "course", "offers"):
             return
         username = None
         if page == "result":
@@ -2440,6 +2442,16 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 reply_markup=final_keyboard_v10(g, "result", username),
                 disable_web_page_preview=True,
             )
+            # No gate: show every relevant course and Kурс+ immediately,
+            # with visible justifications and direct purchase/catalog links.
+            await q.message.reply_text(
+                final_page_v10(g, "offers"),
+                parse_mode=ParseMode.HTML,
+                reply_markup=final_keyboard_v10(g, "offers"),
+                disable_web_page_preview=True,
+            )
+            LOG.info("funnel_v12: immediate_offers sector=%s courses=%s plus=yes",
+                     g["business"], ",".join(r["key"] for r in learning_paths_v12(g)))
         else:
             await q.message.reply_text(outcome, parse_mode=ParseMode.HTML)
             await send_scene(q.message, g)
