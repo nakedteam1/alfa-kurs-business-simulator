@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - editorial-ux-v10-20261125
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
